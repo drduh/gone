@@ -2,6 +2,7 @@
 {{ define "version" }}
         <div class="row">
           <a href="https://github.com/drduh/gone"
+              rel="noopener noreferrer"
            target="_blank">
             {{ .Version.appID }}-{{ .Version.appVersion }}</a>
         </div>
@@ -20,6 +21,7 @@
           <span>
             at {{ .Version.buildTime }} with
             <a href="https://go.dev/"
+                rel="noopener noreferrer"
              target="_blank">
               {{ .Version.buildGoVers }}</a>
           </span>
