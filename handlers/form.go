@@ -49,6 +49,9 @@ func parseFormDuration(
 	def time.Duration,
 	maximum settings.Duration,
 ) time.Duration {
+	maxDuration := maximum.GetDuration()
+	def = min(def, maxDuration)
+
 	input := strings.TrimSpace(r.FormValue(field))
 	if input == "" {
 		return def
@@ -63,7 +66,6 @@ func parseFormDuration(
 		return def
 	}
 
-	maxDuration := maximum.GetDuration()
 	if d > maxDuration {
 		return maxDuration
 	}
