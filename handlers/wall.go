@@ -17,7 +17,10 @@ func Wall(app *config.App) http.HandlerFunc {
 		}
 
 		if r.Method != http.MethodPost {
-			content, _ := app.GetWall()
+			content, meta := app.GetWall()
+			app.Log.Info("serving wall",
+				"length", meta.WallChars,
+				"user", req)
 			writeJSON(w, http.StatusOK, content)
 			return
 		}
