@@ -23,6 +23,7 @@ var (
 	errReqsPerMinute   = errors.New("reqsPerMinute must be 1 or more")
 	errExpiration      = errors.New("expiration duration must be 1 or more")
 	errDurationLimit   = errors.New("duration limit must be 1 or more")
+	errExpiryCheck     = errors.New("expiry check must be 1 or more")
 	errTimeoutIdle     = errors.New("idle timeout must be 1 or more")
 	errTimeoutRead     = errors.New("read timeout must be 0 or more")
 	errTimeoutHeader   = errors.New("readHeader timeout must be 1 or more")
@@ -195,8 +196,15 @@ func (s *Settings) validateContentLimits() error {
 			errDurationLimit, s.FileLimits.MaxDuration.Duration)
 	}
 
+	if s.FileLimits.ExpiryCheck.GetDuration() < 1 {
+		return fmt.Errorf("%w - not %s",
+			errExpiryCheck, s.FileLimits.ExpiryCheck.Duration)
+	}
+
 	if s.FileLimits.NameLength < 1 ||
+		s.FileLimits.MaxSelectFiles < 1 ||
 		s.MessageLimits.LengthChars < 1 ||
+		s.RandomLimits.StrCount < 1 ||
 		s.WallLimits.LengthChars < 1 {
 		return errContentLimits
 	}
