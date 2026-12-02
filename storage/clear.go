@@ -46,6 +46,5 @@ func (s *Storage) clearMessages() {
 
 func (s *Storage) clearWall() {
 	s.WallContent = ""
-	s.countWall()
-	s.WallCap = 0
+	s.WallMeta = WallMeta{}
 }

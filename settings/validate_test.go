@@ -132,6 +132,16 @@ func TestInvalidContentLimits(t *testing.T) {
 			in: []byte(`{"limit":{"wallLimits":{"lengthChars":0}}}`)},
 		{name: "wall length negative",
 			in: []byte(`{"limit":{"wallLimits":{"lengthChars":-1}}}`)},
+		{name: "expiry check zero",
+			in: []byte(`{"limit":{"fileLimits":{"expiryCheck":"0"}}}`)},
+		{name: "expiry check negative",
+			in: []byte(`{"limit":{"fileLimits":{"expiryCheck":"-1s"}}}`)},
+		{name: "max select files zero",
+			in: []byte(`{"limit":{"fileLimits":{"maxSelectFiles":0}}}`)},
+		{name: "random count zero",
+			in: []byte(`{"limit":{"randomLimits":{"strCount":0}}}`)},
+		{name: "random count negative",
+			in: []byte(`{"limit":{"randomLimits":{"strCount":-1}}}`)},
 	}
 
 	for _, tt := range tests {

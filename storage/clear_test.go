@@ -59,7 +59,11 @@ func TestClearStorage(t *testing.T) {
 			{Count: 1, Data: "hello"},
 			{Count: 2, Data: "world"},
 		},
-		WallContent: "test wall content",
+		WallContent:         "test wall content",
+		WallChars:           17,
+		WallLines:           1,
+		WallModifiedTimeFmt: "Monday Jan 2 15:04:05",
+		WallModifiedUser:    "user",
 	}
 
 	s.ClearStorage()
@@ -79,5 +83,8 @@ func TestClearStorage(t *testing.T) {
 	if s.WallContent != "" {
 		t.Fatalf("WallContent = %q; want empty string",
 			s.WallContent)
+	}
+	if s.WallMeta != (WallMeta{}) {
+		t.Fatalf("WallMeta = %+v; want empty", s.WallMeta)
 	}
 }
