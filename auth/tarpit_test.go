@@ -4,6 +4,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -11,10 +12,6 @@ const base = 100 * time.Millisecond
 
 // TestTarpitDelay tests configured delay duration.
 func TestTarpitDelay(t *testing.T) {
-	if testing.Short() {
-		t.Skip("short test: skip tarpit delay")
-	}
-
 	tests := []struct {
 		name    string
 		tarpit  time.Duration
@@ -31,83 +28,81 @@ func TestTarpitDelay(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			SetTarpit(tc.tarpit)
-			start := time.Now()
+			synctest.Test(t, func(t *testing.T) {
+				SetTarpit(tc.tarpit)
+				start := time.Now()
 
-			ApplyTarpit()
+				ApplyTarpit()
 
-			elapsed := time.Since(start)
+				elapsed := time.Since(start)
 
-			if elapsed < tc.wantMin {
-				t.Errorf("elapsed %s < min %s",
-					elapsed, tc.wantMin)
-			}
-			if elapsed > tc.wantMax {
-				t.Errorf("elapsed %s > max %s",
-					elapsed, tc.wantMax)
-			}
+				if elapsed < tc.wantMin {
+					t.Errorf("elapsed %s < min %s",
+						elapsed, tc.wantMin)
+				}
+				if elapsed > tc.wantMax {
+					t.Errorf("elapsed %s > max %s",
+						elapsed, tc.wantMax)
+				}
+			})
 		})
 	}
 }
 
 // TestTarpitJitter tests varying delays.
 func TestTarpitJitter(t *testing.T) {
-	if testing.Short() {
-		t.Skip("short test: skip tarpit jitter")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		SetTarpit(base)
 
-	SetTarpit(base)
+		const samples = 10
 
-	const samples = 10
+		delays := make([]time.Duration, samples)
+		for i := range delays {
+			start := time.Now()
 
-	delays := make([]time.Duration, samples)
-	for i := range delays {
-		start := time.Now()
-
-		ApplyTarpit()
-		delays[i] = time.Since(start)
-	}
-
-	minimum, maximum := delays[0], delays[0]
-	for _, d := range delays[1:] {
-		if d < minimum {
-			minimum = d
+			ApplyTarpit()
+			delays[i] = time.Since(start)
 		}
-		if d > maximum {
-			maximum = d
-		}
-	}
 
-	if maximum-minimum < 500*time.Microsecond {
-		t.Errorf("no jitter with %d samples (%s-%s)",
-			samples, minimum, maximum)
-	}
+		minimum, maximum := delays[0], delays[0]
+		for _, d := range delays[1:] {
+			if d < minimum {
+				minimum = d
+			}
+			if d > maximum {
+				maximum = d
+			}
+		}
+
+		if maximum-minimum < 500*time.Microsecond {
+			t.Errorf("no jitter with %d samples (%s-%s)",
+				samples, minimum, maximum)
+		}
+	})
 }
 
 // TestTarpitBounded tests requests beyond limit are not delayed.
 func TestTarpitBounded(t *testing.T) {
-	if testing.Short() {
-		t.Skip("short test: skip tarpit bound")
-	}
+	synctest.Test(t, func(t *testing.T) {
+		SetTarpit(base)
+		t.Cleanup(func() { SetTarpit(0) })
 
-	SetTarpit(base)
-	t.Cleanup(func() { SetTarpit(0) })
+		var delayed atomic.Int64
+		var wg sync.WaitGroup
+		for range maxTarpit * 4 {
+			wg.Go(func() {
+				start := time.Now()
+				ApplyTarpit()
+				if time.Since(start) >= base {
+					delayed.Add(1)
+				}
+			})
+		}
+		wg.Wait()
 
-	var delayed atomic.Int64
-	var wg sync.WaitGroup
-	for range maxTarpit * 4 {
-		wg.Go(func() {
-			start := time.Now()
-			ApplyTarpit()
-			if time.Since(start) >= base {
-				delayed.Add(1)
-			}
-		})
-	}
-	wg.Wait()
-
-	if n := delayed.Load(); n != maxTarpit {
-		t.Errorf("%d calls delayed, want %d",
-			n, maxTarpit)
-	}
+		if n := delayed.Load(); n != maxTarpit {
+			t.Errorf("%d calls delayed, want %d",
+				n, maxTarpit)
+		}
+	})
 }
