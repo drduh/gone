@@ -60,6 +60,8 @@ func TestGetTheme(t *testing.T) {
 func TestIndexOptions(t *testing.T) {
 	app := newTestAppWithStorage()
 	app.Require.Root = false
+	app.Require.List = false
+	app.CSP = true
 
 	req := httptest.NewRequestWithContext(t.Context(),
 		http.MethodGet, "/?theme=dark", nil)
@@ -110,6 +112,7 @@ func TestThemeRules(t *testing.T) {
 func TestIndexTheme(t *testing.T) {
 	app := newTestApp()
 	app.Require.Root = false
+	app.Style.AllowPick = true
 
 	rr := serveRequest(t, app, httptest.NewRequestWithContext(
 		t.Context(), http.MethodGet, "/?theme=lime", nil))

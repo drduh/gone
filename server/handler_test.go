@@ -36,6 +36,9 @@ func TestCrossOriginDenied(t *testing.T) {
 	app := newTestApp(nil)
 	auth.SetTarpit(0)
 	app.ReqsPerMinute = 99
+	app.Require.MessageAdd = false
+	app.MessageLimits.MaxCount = 32
+	app.MessageLimits.LengthChars = 128
 	h := getHandler(app)
 
 	cases := []struct {
@@ -84,6 +87,7 @@ func TestRegisterAssets(t *testing.T) {
 	app := newTestApp(nil)
 	auth.SetTarpit(0)
 	app.ReqsPerMinute = 99
+	app.Require.Assets = false
 	h := getHandler(app)
 
 	rec := httptest.NewRecorder()
