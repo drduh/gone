@@ -1,6 +1,10 @@
 package settings
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 // TestMalformedJSON tests loading invalid JSON fails.
 func TestMalformedJSON(t *testing.T) {
@@ -65,5 +69,35 @@ func TestMergeSettings(t *testing.T) {
 	}
 	if s.ShowBuild != false {
 		t.Fatalf("expected showBuild:false, got %v", s.ShowBuild)
+	}
+}
+
+// TestLoadFile tests a settings file overrides defaults.
+func TestLoadFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	in := []byte(`{"serverPort": 8081, "paths": {"msg": ""}}`)
+	if err := os.WriteFile(path, in, 0o600); err != nil {
+		t.Fatalf("error writing settings file: %v", err)
+	}
+
+	s, err := Load(path)
+	if err != nil {
+		t.Fatalf("error loading settings file: %v", err)
+	}
+	if s.ServerPort != 8081 || s.Message != "" {
+		t.Fatalf("file not applied: port %d, msg path %q",
+			s.ServerPort, s.Message)
+	}
+	if s.ServerAddr != "127.0.0.1" || s.MessageAdd != "/msg/add" {
+		t.Fatalf("defaults lost: addr %q, msgAdd path %q",
+			s.ServerAddr, s.MessageAdd)
+	}
+}
+
+// TestLoadFileMissing tests loading a missing file fails.
+func TestLoadFileMissing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing.json")
+	if _, err := Load(path); err == nil {
+		t.Fatalf("expected error for missing file, got nil")
 	}
 }
