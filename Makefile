@@ -178,7 +178,8 @@ test-short:   ARG_TEST = -short
 test-verbose: ARG_TEST = -v
 
 test test-race test-short test-verbose:
-	@$(CMD_TEST) $(ARG_TEST) -timeout=$(TESTTIME) $(PKG)
+	@GORACE=atexit_sleep_ms=0 $(CMD_TEST) $(ARG_TEST) \
+		-timeout=$(TESTTIME) $(PKG)
 
 fuzz-long: FUZZTIME = $(FUZZLONG)
 fuzz-long: FUZZMIN  = 60s
@@ -284,6 +285,7 @@ restart: reload-service
 restart-service: reload-service
 rin: run
 t: test
+tes: test
 tets: test
 tset: test
 un: run
