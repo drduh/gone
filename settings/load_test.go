@@ -88,7 +88,13 @@ func TestLoadFile(t *testing.T) {
 		t.Fatalf("file not applied: port %d, msg path %q",
 			s.ServerPort, s.Message)
 	}
-	if s.ServerAddr != "127.0.0.1" || s.MessageAdd != "/msg/add" {
+
+	defaults, err := Load("")
+	if err != nil {
+		t.Fatalf("error loading default settings: %v", err)
+	}
+	if s.ServerAddr != defaults.ServerAddr ||
+		s.MessageAdd != defaults.MessageAdd {
 		t.Fatalf("defaults lost: addr %q, msgAdd path %q",
 			s.ServerAddr, s.MessageAdd)
 	}
