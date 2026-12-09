@@ -185,3 +185,44 @@ func TestValidateShutdown(t *testing.T) {
 		t.Fatalf("Validate with 0 (stop immediately): %v", err)
 	}
 }
+
+// TestInvalidPaths tests each path rule rejects a bad path.
+func TestInvalidPaths(t *testing.T) {
+	tests := []struct {
+		name string
+		set  func(p *Paths)
+		want error
+	}{
+		{"no leading slash",
+			func(p *Paths) { p.List = "list" }, errPathSlash},
+		{"dot dot segment",
+			func(p *Paths) { p.Static = "/a/../b" }, errPathSegment},
+		{"empty segment",
+			func(p *Paths) { p.Static = "/a//b" }, errPathSegment},
+		{"space in segment",
+			func(p *Paths) { p.Static = "/a b" }, errPathSegment},
+		{"count outside message paths",
+			func(p *Paths) { p.Status = "/s/{count}" }, errPathSegment},
+		{"root for non-root",
+			func(p *Paths) { p.Status = "/" }, errPathRoot},
+		{"duplicate",
+			func(p *Paths) { p.Status = p.List }, errPathUnique},
+		{"no count",
+			func(p *Paths) { p.MessageGet = "/msg/one" }, errPathCount},
+		{"two counts",
+			func(p *Paths) { p.MessageDelete = "/d/{count}/{count}" },
+			errPathCount},
+		{"prefix without trailing slash",
+			func(p *Paths) { p.Download = "/download" }, errPathPrefix},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := validSettings(t)
+			tt.set(&s.Paths)
+			if err := s.Validate(); !errors.Is(err, tt.want) {
+				t.Fatalf("Validate = %v; want %v", err, tt.want)
+			}
+		})
+	}
+}
