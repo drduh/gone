@@ -172,6 +172,7 @@ func TestUploadTooManyFiles(t *testing.T) {
 func TestUploadTotalLimit(t *testing.T) {
 	app := newTestAppWithStorage()
 	app.Require.Upload = false
+	app.FileLimits.SizeEachMb = 2
 	app.FileLimits.SizeTotalMb = 1
 
 	var b bytes.Buffer

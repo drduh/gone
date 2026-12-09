@@ -34,6 +34,7 @@ func TestStatus(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			app := newTestAppWithStorage()
 			app.ShowBuild = tt.showBuild
+			app.Require.Status = false
 			app.WallContent = "héllo, wörld" // 12 characters, 14 bytes
 
 			req := httptest.NewRequestWithContext(

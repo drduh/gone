@@ -3,6 +3,7 @@ package util
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -17,7 +18,7 @@ func TestGetOutput(t *testing.T) {
 		t.Errorf("expected stdout writer, got %v", writer)
 	}
 
-	testFile := "test.txt"
+	testFile := filepath.Join(t.TempDir(), "test.txt")
 
 	writer, err = GetOutput(testFile)
 	if err != nil {
@@ -26,13 +27,8 @@ func TestGetOutput(t *testing.T) {
 	file, ok := writer.(*os.File)
 	if !ok {
 		t.Errorf("expected file writer, got %v", writer)
-	} else {
-		if err := file.Close(); err != nil {
-			t.Errorf("error closing file: %v", err)
-		}
-		if err := os.Remove(testFile); err != nil {
-			t.Errorf("error removing file: %v", err)
-		}
+	} else if err := file.Close(); err != nil {
+		t.Errorf("error closing file: %v", err)
 	}
 
 	badFile := string([]byte{0})
@@ -49,8 +45,7 @@ func TestGetOutput(t *testing.T) {
 
 // TestGetOutputAppends tests existing output file is appended.
 func TestGetOutputAppends(t *testing.T) {
-	testFile := "test_append.txt"
-	defer func() { _ = os.Remove(testFile) }()
+	testFile := filepath.Join(t.TempDir(), "test_append.txt")
 
 	first, err := GetOutput(testFile)
 	if err != nil {

@@ -172,3 +172,20 @@ func TestParseFormIntBounds(t *testing.T) {
 		t.Fatalf("default over maximum = %d; want 3", got)
 	}
 }
+
+// TestParseFormDurationBounds tests default clamping.
+func TestParseFormDurationBounds(t *testing.T) {
+	maximum := settings.Duration{Duration: time.Hour}
+
+	for _, query := range []string{"/", "/?duration=none"} {
+		req := httptest.NewRequestWithContext(t.Context(),
+			http.MethodGet, query, nil)
+
+		got := parseFormDuration(req, formFieldDuration,
+			300*time.Hour, maximum)
+		if got != time.Hour {
+			t.Fatalf("%q: default over maximum = %v; want %v",
+				query, got, time.Hour)
+		}
+	}
+}

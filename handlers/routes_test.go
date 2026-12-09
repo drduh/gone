@@ -41,6 +41,7 @@ func TestRegisterDisabled(t *testing.T) {
 func TestRegisterEmptyRoot(t *testing.T) {
 	app := newTestApp()
 	app.Root = ""
+	app.Require.Status = false
 
 	req := httptest.NewRequestWithContext(t.Context(),
 		http.MethodGet, "/", nil)
