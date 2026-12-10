@@ -54,6 +54,32 @@ func TestFileServeDispositionEscape(t *testing.T) {
 	}
 }
 
+// TestFileServeHeaders tests Serve sets length, type and nosniff.
+func TestFileServeHeaders(t *testing.T) {
+	f := &File{
+		Name:   "page.html",
+		Data:   []byte("<html>hi</html>"),
+		Length: "15",
+		Type:   "application/octet-stream",
+	}
+
+	rec := httptest.NewRecorder()
+	f.Serve(rec)
+
+	for header, want := range map[string]string{
+		"Content-Length":         "15",
+		"Content-Type":           "application/octet-stream",
+		"X-Content-Type-Options": "nosniff",
+	} {
+		if got := rec.Header().Get(header); got != want {
+			t.Errorf("%s = %q; want %q", header, got, want)
+		}
+	}
+	if rec.Body.String() != "<html>hi</html>" {
+		t.Errorf("body = %q", rec.Body.String())
+	}
+}
+
 // TestServeMessages tests writing Messages to response.
 func TestServeMessages(t *testing.T) {
 	const timeFormat = "Monday Jan 2 15:04"
