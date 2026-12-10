@@ -107,16 +107,16 @@ func TestUploadSuccess(t *testing.T) {
 			"upload_test.txt", uploads[0].Name)
 	}
 
-	found := false
-
-	for _, f := range app.Files {
-		if f.Name == "upload_test.txt" {
-			found = true
-			break
-		}
+	f := app.Files[uploads[0].ID]
+	if uploads[0].ID == "" || f == nil {
+		t.Fatalf("upload %q not stored by id", uploads[0].ID)
 	}
-	if !found {
-		t.Fatalf("file not found in storage")
+
+	const sum = "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+	if f.Bytes != 11 || f.Length != "11" || f.Sum != sum ||
+		f.Type != "text/plain; charset=utf-8" {
+		t.Fatalf("got: bytes %d, length %q, sum %q, type %q",
+			f.Bytes, f.Length, f.Sum, f.Type)
 	}
 }
 
