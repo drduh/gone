@@ -95,6 +95,10 @@ func TestRandomHex(t *testing.T) {
 			t.Errorf("unexpected '%c' in result", c)
 		}
 	}
+
+	if RandomHex(length) == result {
+		t.Error("expected different hex")
+	}
 }
 
 // TestGetRandom tests each random type produces output.
@@ -127,5 +131,9 @@ func TestRandomID(t *testing.T) {
 			"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", c) {
 			t.Fatalf("unexpected char %q in %q", c, id)
 		}
+	}
+
+	if RandomID() == id {
+		t.Fatal("expected different ids")
 	}
 }
