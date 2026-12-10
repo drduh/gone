@@ -18,9 +18,9 @@ func TestMalformedJSON(t *testing.T) {
 
 // TestTrailingData tests loading extra data fails.
 func TestTrailingData(t *testing.T) {
-	var s Settings
+	s := validSettings(t)
 
-	in := []byte(`{"port": 8080} {"port": 9090}`)
+	in := []byte(`{"serverPort": 8080} {"serverPort": 9090}`)
 	if err := loadSettings(in, &s); err == nil {
 		t.Fatalf("expected error for trailing data, got nil")
 	}
@@ -28,9 +28,9 @@ func TestTrailingData(t *testing.T) {
 
 // TestWrongTypePort tests loading port as string fails.
 func TestWrongTypePort(t *testing.T) {
-	var s Settings
+	s := validSettings(t)
 
-	in := []byte(`{"port":"8080"}`)
+	in := []byte(`{"serverPort":"8080"}`)
 	if err := loadSettings(in, &s); err == nil {
 		t.Fatalf("expected error for wrong type, got nil")
 	}
@@ -38,7 +38,7 @@ func TestWrongTypePort(t *testing.T) {
 
 // TestTypoField tests loading invalid fields fails.
 func TestTypoField(t *testing.T) {
-	var s Settings
+	s := validSettings(t)
 
 	in := []byte(`{"prot": 8080}`)
 	if err := loadSettings(in, &s); err == nil {
@@ -48,7 +48,7 @@ func TestTypoField(t *testing.T) {
 
 // TestTypoNestedField tests loading invalid nested fields fails.
 func TestTypoNestedField(t *testing.T) {
-	var s Settings
+	s := validSettings(t)
 
 	in := []byte(`{"audit":{"logFil":"gone.log"}}`)
 	if err := loadSettings(in, &s); err == nil {

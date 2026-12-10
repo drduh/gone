@@ -95,7 +95,7 @@ func TestInvalidTarpitDelay(t *testing.T) {
 	}{
 		{name: "negative seconds",
 			in: []byte(`{"auth":{"tarpitDelay":"-1s"}}`)},
-		{name: "negative numeric shorthand",
+		{name: "not a duration",
 			in: []byte(`{"auth":{"tarpitDelay":"invalid"}}`)},
 	}
 
