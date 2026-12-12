@@ -142,6 +142,21 @@ func TestExpireFiles(t *testing.T) {
 	}
 }
 
+// TestIsExpiredUploadTime tests future upload times expire a File.
+func TestIsExpiredUploadTime(t *testing.T) {
+	for name, at := range map[string]time.Time{
+		"missing": {},
+		"future":  time.Now().Add(time.Hour),
+	} {
+		f := newFile(name, 1, 5)
+		f.UploadTime = at
+		if got := f.IsExpired(); got != invalidUploadTime {
+			t.Errorf("%s upload time: reason %q; want %q",
+				name, got, invalidUploadTime)
+		}
+	}
+}
+
 // TestSnapshot tests a detached, ordered copy.
 func TestSnapshot(t *testing.T) {
 	var s Storage

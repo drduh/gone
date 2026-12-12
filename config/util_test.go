@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/drduh/gone/storage"
 )
 
 var testTime = time.Date(
@@ -93,10 +95,18 @@ func TestStop(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
 
 	a := &App{StartTime: testTime, Log: logger}
+	a.Files = map[string]*storage.File{"id": {ID: "id"}}
+	a.Messages = []*storage.Message{{Count: 1, Data: "hi"}}
+	a.WallContent = "wall"
+
 	a.Stop("test")
 	if *exitCode != 0 {
 		t.Fatalf("expected exit 0, got %d",
 			*exitCode)
+	}
+	if len(a.Files) != 0 || len(a.Messages) != 0 ||
+		a.WallContent != "" {
+		t.Fatal("expected storage cleared on stop")
 	}
 
 	out := buf.String()
