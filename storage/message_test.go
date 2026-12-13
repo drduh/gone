@@ -1,7 +1,11 @@
 package storage
 
 import (
+	"net/url"
 	"reflect"
+	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -394,4 +398,85 @@ func TestMessageParts(t *testing.T) {
 			}
 		})
 	}
+}
+
+// FuzzMessageParts checks message parts rejoin to the text, links
+// are http or https with a host, and plain links are whole.
+func FuzzMessageParts(f *testing.F) {
+	for _, s := range []string{
+		"https://a.comhttps://b.com", "http://a.com,HTTPS://b.com;ftp://c",
+		"http://https://a.com", "https://a.com/https://b.com/",
+		"(https://a.com)", "[https://a.com]", "{https://a.com}",
+		"<https://a.com>", `"https://a.com"`, "'https://a.com'",
+		"(see https://a.com/Go_(lang))", "[x](https://a.com/(y)))",
+		"see https://a.com.", "https://a.com?!", "https://a.com),;:'",
+		"http://a.com:0/", "http://a.com:65536/", "http://a.com:65535",
+		"http://a.com:1", "http://a.com:/", "http://a.com:080 x",
+		"http://[::1]:8080/", "http://[::1]", "http://[fe80::1%25en0]/",
+		"http://[::1", "http://[]/", "https://[2001:db8::1]:0/",
+		"https://a.com/%20%zz", "https://a.com/%", "https://%61.com",
+		"http://%41:%42@a.com/%2F", "HTTPS://A.COM", "hTtP://a.com/X",
+		"HTTP://", "https://", "http://.", "http://...,;:!?",
+		"https:///a.com", "https://u:p@a.com/", "https://a.com#x#y",
+		"https://javascript:alert(1)@a.com", "javascript://a.com/%0a1",
+		"jAvAsCrIpT:https://a.com", "data:https://a.com",
+		"data:text/html,<b>x</b>", "https://www.café.com/./x/../y/",
+		"visit https://example。com/docs", "https://a.com．",
+		"https://a.com\\docs", "http://2130706433/x", "https://a.com\u3000x",
+		"0", "-5", "2.5", "999", "", "   ", strings.Repeat("W", 300),
+		"Ünïcödé café naïve", "🙂🔥👨‍👩‍👧", "<b>bold</b><script>x()</script>",
+		"'; DROP TABLE x; --", "%s %d %n %Y %%", "../../etc/passwd",
+		"\u202eevil", "a\tb", "10.0.0.1", "::1", "#route/x", "\\",
+		"a\u200bb\u200cc\ufeffd", "مرحبا بالعالم", "\u0000nul",
+		"javascript:alert(1)", "http://127.0.0.1/" + strings.Repeat("p/", 300),
+		"&amp;&lt;&#0;", `{{.}}{{printf "%s" .}}`, "${7*7}",
+		"\x00", "\xff\xfe", "a\r\r\nb", "\v\f", "\u00a0", "\u0085",
+		"ſ", "\u212a", "İ", "a==b", "=", ";;;", `"""`, "(((",
+	} {
+		f.Add(s)
+	}
+
+	plain := regexp.MustCompile(`([hH][tT][tT][pP][sS]?://` +
+		`(?i:[a-z0-9]+(?:[.-][a-z0-9]+)*)(?::(\d+))?(?i:(?:/[a-z0-9]*)*))` +
+		`(?i:[^a-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]|$)`)
+	validPort := func(p string) bool {
+		n, err := strconv.ParseUint(p, 10, 16)
+		return p == "" || err == nil && n > 0
+	}
+
+	f.Fuzz(func(t *testing.T, data string) {
+		var joined strings.Builder
+		links := make(map[int]string)
+		for _, p := range (Message{Data: data}).GetParts() {
+			if p.HasURL {
+				links[joined.Len()] = p.URL
+				noFragment, _, _ := strings.Cut(p.URL, "#")
+				u, err := url.Parse(noFragment)
+				scheme, _, _ := strings.Cut(strings.ToLower(p.URL), "://")
+				if p.Text != p.URL || err != nil ||
+					scheme != "http" && scheme != "https" ||
+					u.Hostname() == "" || !validPort(u.Port()) {
+					t.Fatalf("%q: link %q shown as %q",
+						data, p.URL, p.Text)
+				}
+			}
+			joined.WriteString(p.Text)
+		}
+
+		if joined.String() != data {
+			t.Fatalf("%q: parts join to %q", data, joined.String())
+		}
+
+		for _, m := range plain.FindAllStringSubmatchIndex(data, -1) {
+			link := data[m[2]:m[3]]
+			if m[4] >= 0 && !validPort(data[m[4]:m[5]]) {
+				continue
+			}
+
+			if links[m[2]] != link {
+				t.Fatalf("%q: %q not a link, got %q",
+					data, link, links[m[2]])
+			}
+		}
+	})
 }

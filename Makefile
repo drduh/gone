@@ -92,6 +92,7 @@ prep-build:
 
 build: prep-build
 	@$(CMD_BUILD)
+	@file "$(RELEASE)/$(BINNAME)"
 
 debug:   ARG += -debug
 version: ARG += -version
@@ -278,6 +279,7 @@ eun: run
 erun: run
 f: fmt
 format: fmt
+fuss: fuzz
 gosec: sec
 litn: lint
 open-cover: view-cover
