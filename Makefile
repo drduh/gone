@@ -112,10 +112,14 @@ build-container: prep-container
 run-container: build-container
 	@$(CONTAIN) run $(APPNAME)-$(APPVERS)
 
-install: install-assets install-bin \
+install: prep-sudo \
+	install-assets install-bin \
 	install-logdir \
 	install-service reload-service \
 	check-service
+
+prep-sudo:
+	@sudo -v
 
 install-assets:
 	@printf "Installing $(DEST_CSS) ... "
