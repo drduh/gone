@@ -4,8 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
+	"github.com/drduh/gone/auth"
 	"github.com/drduh/gone/storage"
 )
 
@@ -139,4 +144,97 @@ func TestMessageClearBrowser(t *testing.T) {
 	if len(app.Messages) != 0 {
 		t.Fatal("expected messages cleared")
 	}
+}
+
+// FuzzMessageCount checks a message number in the path reads and
+// deletes the stored message.
+func FuzzMessageCount(f *testing.F) {
+	app := newTestApp()
+	app.Require.MessageGet = false
+	app.Require.MessageDelete = false
+	mux := newTestMux(app)
+
+	for _, s := range []string{
+		"1", "2", "3", "4", "5", "6", "+1", "01", "-0", "1e0", "0x1",
+		"1 ", " 1", "1/", "1/2", "%31", "１", "٣", "1.0", "1_0",
+		"9223372036854775807", "9223372036854775808",
+		"-9223372036854775808", "delete", "add", "clear", ".", "..", "/",
+		"0", "-5", "99999999999999999999", "1.5", " ", "2.5", "999", "",
+		"   ", strings.Repeat("W", 300), "Ünïcödé café naïve", "\\",
+		"../../etc/passwd", "\u202eevil", "a\tb", "NaN", "0x1F",
+		"\x00", "\xff\xfe", "a\r\r\nb", "\v\f", "\u00a0", "\u0085",
+		"ſ", "\u212a", "İ", "a==b", "=", ";;;", `"""`, "(((",
+	} {
+		f.Add(s, uint8(3))
+	}
+
+	f.Add("1", uint8(0))
+	f.Add("1", uint8(1))
+	f.Add("5", uint8(5))
+	f.Add("6", uint8(5))
+
+	f.Fuzz(func(t *testing.T, seg string, n uint8) {
+		app.ClearStorage()
+		app.RequestThrottle = auth.RequestThrottle{}
+
+		stored := int(n % 6)
+		want := make([]string, 0, stored)
+		for i := range stored {
+			want = append(want, "message "+strconv.Itoa(i+1))
+			app.AddMessage(&storage.Message{Data: want[i]}, 0)
+		}
+
+		num, err := strconv.ParseUint(strings.TrimPrefix(seg, "+"),
+			10, strconv.IntSize-1)
+		count := int(num)
+		code := http.StatusOK
+		switch {
+		case err != nil || num == 0:
+			code = http.StatusBadRequest
+		case count > stored:
+			code = http.StatusNotFound
+		}
+
+		routed := !slices.Contains(
+			[]string{"", ".", "..", "/"}, seg)
+		escaped := url.PathEscape(seg)
+
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, httptest.NewRequestWithContext(t.Context(),
+			http.MethodGet, strings.Replace(
+				app.MessageGet, "{count}", escaped, 1), nil))
+		var got storage.Message
+		_ = json.Unmarshal(rr.Body.Bytes(), &got)
+		switch {
+		case rr.Code >= http.StatusInternalServerError,
+			!routed && rr.Code < http.StatusMultipleChoices,
+			routed && rr.Code != code,
+			rr.Code == http.StatusOK &&
+				(got.Count != count || got.Data != want[count-1]):
+			t.Fatalf("get %q with %d stored: status %d, %d %q",
+				seg, stored, rr.Code, got.Count, got.Data)
+		}
+
+		rr = httptest.NewRecorder()
+		mux.ServeHTTP(rr, httptest.NewRequestWithContext(t.Context(),
+			http.MethodPost, strings.Replace(
+				app.MessageDelete, "{count}", escaped, 1), nil))
+		if routed && code == http.StatusOK {
+			want = slices.Delete(want, count-1, count)
+		}
+
+		left := app.ListMessages()
+		renumbered := len(left) == len(want)
+		shown := make([]string, 0, len(left))
+		for i, m := range left {
+			renumbered = renumbered && m.Data == want[i] && m.Count == i+1
+			shown = append(shown, strconv.Itoa(m.Count)+" "+m.Data)
+		}
+		if rr.Code >= http.StatusInternalServerError ||
+			!routed && rr.Code < http.StatusMultipleChoices ||
+			routed && rr.Code != code || !renumbered {
+			t.Fatalf("delete %q with %d stored: status %d, left %q",
+				seg, stored, rr.Code, shown)
+		}
+	})
 }
