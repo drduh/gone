@@ -1,8 +1,12 @@
 package handlers
 
 import (
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -188,4 +192,61 @@ func TestParseFormDurationBounds(t *testing.T) {
 				query, got, time.Hour)
 		}
 	}
+}
+
+// FuzzParseForm checks form counts and durations keep to defaults.
+func FuzzParseForm(f *testing.F) {
+	for _, s := range []string{
+		"0", "-0", "-5", "2.5", "999", "1e309", "NaN", "-Infinity",
+		"0x1F", "1,000", " 7 ", "٣", "５", strings.Repeat("9", 40),
+		"2147483648", "-9223372036854775809", "1h", "-1h", "0s",
+		"1ns", "999999h", "1.5h", "9223372036854775807ns", "1h1h",
+		"P1D", "192h1ns", "", " ", "\t", "  \n  ", "😀🎉👍🏽 ok",
+		"\x00", "\xff\xfe", "a\r\r\nb", "\v\f", "\u00a0", "\u0085",
+		"ſ", "\u212a", "İ", "a==b", "=", ";;;", `"""`, "(((",
+	} {
+		f.Add(s, 1, 100, int64(5*time.Minute), int64(192*time.Hour))
+	}
+
+	f.Add("7", 9, 3, int64(300*time.Hour), int64(time.Hour))
+	f.Add("1s", 1, 1, int64(time.Second), int64(1))
+	f.Add("5", 0, 0, int64(0), int64(math.MaxInt64))
+	f.Add("", -1, -3, int64(-time.Hour), int64(-time.Second))
+
+	f.Fuzz(func(t *testing.T, text string,
+		def, maximum int, defDur, maxDur int64) {
+		r := &http.Request{Form: url.Values{
+			formFieldDownloads: {text},
+			formFieldDuration:  {text},
+		}}
+
+		count := parseFormInt(r, formFieldDownloads, def, maximum)
+		n, err := strconv.ParseUint(strings.TrimPrefix(
+			strings.TrimSpace(text), "+"), 10, strconv.IntSize-1)
+		valid := err == nil && n > 0
+		capped := maximum > 0
+		switch {
+		case !capped && count != 0,
+			capped && count > maximum,
+			capped && count < 1 && def > 0,
+			capped && !valid && count != min(max(def, 0), maximum),
+			capped && valid && count != min(int(n), maximum):
+			t.Fatalf("count %q (default %d, maximum %d): %d",
+				text, def, maximum, count)
+		}
+
+		defD, maxD := time.Duration(defDur), time.Duration(maxDur)
+		dur := parseFormDuration(r, formFieldDuration,
+			defD, settings.Duration{Duration: maxD})
+		d, err := time.ParseDuration(strings.TrimSpace(text))
+		valid = err == nil && d >= time.Second
+		switch {
+		case dur > maxD,
+			!valid && dur != min(defD, maxD),
+			valid && dur != min(d, maxD),
+			dur < 0 && defD > 0 && maxD > 0:
+			t.Fatalf("duration %q (default %v, maximum %v): %v",
+				text, defD, maxD, dur)
+		}
+	})
 }
