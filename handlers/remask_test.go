@@ -65,13 +65,13 @@ func TestRateLimit(t *testing.T) {
 		return serveRequest(t, app, req)
 	}
 
-	assertStatus(t, get("10.0.0.1:1"), http.StatusOK)
-	rr := get("10.0.0.1:2")
+	assertStatus(t, get("198.51.100.1:1"), http.StatusOK)
+	rr := get("198.51.100.1:2")
 	assertStatus(t, rr, http.StatusTooManyRequests)
 	if !strings.Contains(rr.Body.String(), app.RateLimit) {
 		t.Fatalf("body = %q", rr.Body.String())
 	}
-	assertStatus(t, get("10.0.0.2:1"), http.StatusOK)
+	assertStatus(t, get("198.51.100.2:1"), http.StatusOK)
 }
 
 // TestClientAddr tests host extraction with and without a port.

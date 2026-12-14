@@ -258,10 +258,10 @@ func TestMessageParts(t *testing.T) {
 		},
 		{
 			name: "ipv4 host",
-			data: "http://192.168.1.1/admin",
+			data: "http://203.0.113.1/admin",
 			want: []MessageParts{
-				{Text: "http://192.168.1.1/admin",
-					URL: "http://192.168.1.1/admin", HasURL: true},
+				{Text: "http://203.0.113.1/admin",
+					URL: "http://203.0.113.1/admin", HasURL: true},
 			},
 		},
 		{
@@ -433,7 +433,7 @@ func FuzzMessageParts(f *testing.F) {
 		"0", "-5", "2.5", "999", "", "   ", strings.Repeat("W", 300),
 		"Ünïcödé café naïve", "🙂🔥👨‍👩‍👧", "<b>bold</b><script>x()</script>",
 		"'; DROP TABLE x; --", "%s %d %n %Y %%", "../../etc/passwd",
-		"\u202eevil", "a\tb", "10.0.0.1", "::1", "#route/x", "\\",
+		"\u202eevil", "a\tb", "198.51.100.1", "::1", "#route/x", "\\",
 		"a\u200bb\u200cc\ufeffd", "مرحبا بالعالم", "\u0000nul",
 		"javascript:alert(1)", "http://127.0.0.1/" + strings.Repeat("p/", 300),
 		"&amp;&lt;&#0;", `{{.}}{{printf "%s" .}}`, "${7*7}",
