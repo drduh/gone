@@ -3,12 +3,18 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"io"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
+	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/drduh/gone/auth"
 	"github.com/drduh/gone/storage"
 )
 
@@ -238,4 +244,249 @@ func TestUploadBrowser(t *testing.T) {
 	if len(app.Files) != 1 {
 		t.Fatalf("files = %d; want 1", len(app.Files))
 	}
+}
+
+// FuzzUpload checks an upload stores exactly was sent.
+func FuzzUpload(f *testing.F) {
+	app := newTestApp()
+	app.Require.Upload = false
+	app.FileLimits.SizeEachMb = 1
+	app.FileLimits.SizeTotalMb = 2
+	mux := newTestMux(app)
+
+	limit := app.GetMaxFileBytes()
+	total := app.GetMaxTotalFilesBytes()
+	full := make([]byte, total)
+
+	build := func(raw bool, files, layout uint8, boundary, names,
+		downloads, duration string, content []byte) ([]byte, string) {
+		if raw {
+			return content, mime.FormatMediaType("multipart/form-data",
+				map[string]string{"boundary": boundary})
+		}
+
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		if mw.SetBoundary(boundary) != nil {
+			_ = mw.SetBoundary("boundary")
+		}
+
+		fields := func() {
+			if layout&2 != 0 {
+				_ = mw.WriteField(formFieldDownloads, downloads)
+				_ = mw.WriteField(formFieldDuration, duration)
+			}
+			if layout&4 != 0 {
+				_ = mw.WriteField(formFieldDownloads, "2")
+				_ = mw.WriteField(formFieldDuration, "2h")
+			}
+		}
+
+		if layout&1 == 0 {
+			fields()
+		}
+
+		n := int(files % 13)
+		list := strings.Split(names, "|")
+		for i := range n {
+			name := list[i%len(list)]
+			disp := mime.FormatMediaType("form-data",
+				map[string]string{"name": "file", "filename": name})
+			if (int(layout>>3)+i)%2 == 1 {
+				var enc strings.Builder
+				for _, c := range []byte(name) {
+					fmt.Fprintf(&enc, "%%%02X", c)
+				}
+				disp = `form-data; name="file"; filename*=UTF-8''` +
+					enc.String()
+			}
+
+			part, _ := mw.CreatePart(textproto.MIMEHeader{
+				"Content-Disposition": {disp},
+				"Content-Type":        {"application/octet-stream"},
+			})
+			_, _ = part.Write(content[i*len(content)/n : (i+1)*len(content)/n])
+		}
+
+		if layout&1 != 0 {
+			fields()
+		}
+		_ = mw.Close()
+
+		return body.Bytes(), mw.FormDataContentType()
+	}
+
+	monkey := strings.Join([]string{
+		"empty.json", "object.json", "garbage.json", "binary.bin",
+		"emoji.txt", "résumé 😀.txt", strings.Repeat("a", 120) + ".txt",
+		strings.Repeat("x", 250), "at-limit.bin", `<b>&amp;'"q.html`,
+		"\u202etxt.exe", "😀😀😀", ".hidden", " spaced .txt ",
+		"tab\tname.txt", "image.svg",
+	}, "|")
+	edges := strings.Join([]string{
+		"../../etc/passwd", `C:\x\y.txt`, "/abs/x.txt", "dir/", ".", "..",
+		"", "\x00", "\xff\xfe", "a\r\r\nb", "\v\f", "\u00a0", "\u0085",
+		"ſ", "\u212a", "İ", "a==b", "=", ";;;", `"""`, "(((",
+	}, "|")
+	part := "--B\r\nContent-Disposition: form-data; name=\"file\"; " +
+		"filename=\"a.txt\"\r\n\r\nhello\r\n"
+	for _, s := range []struct {
+		raw                        bool
+		files, layout              uint8
+		boundary, names, down, dur string
+		content                    string
+	}{
+		{false, 1, 0, "boundary", "a.txt", "", "", "hello world"},
+		{false, 2, 0b0110, "b", "file.txt|file.txt", "5", "1h",
+			"<script>alert(1)</script>"},
+		{false, 3, 0b1011, "x", monkey, "999", "999999h",
+			"{\"a\": [1, 2,, }} \x00\xff"},
+		{false, 12, 0b0011, strings.Repeat("x", 70), edges, "0", "-1h",
+			strings.Repeat("\x00\x7f\xff", 100)},
+		{false, 11, 0b1110, strings.Repeat("x", 71), monkey, "-1", "1e309",
+			"0123456789"},
+		{false, 10, 0b0010, "a b", edges, "1e309", "1ns", "abc"},
+		{false, 0, 0b0110, `"q"`, "", "", "", ""},
+		{true, 0, 0, "B", "", "", "", part + "--B--\r\n"},
+		{true, 0, 0, "B", "", "", "", part + part + "--B--\r\n"},
+		{true, 0, 0, "B", "", "", "", part},
+		{true, 0, 0, "B", "", "", "", "preamble\r\n" + part + "--B--\r\nepilogue"},
+		{true, 0, 0, "B", "", "", "", strings.Replace(part,
+			`filename="a.txt"`, `filename=""`, 1) + "--B--\r\n"},
+		{true, 0, 0, "B", "", "", "", strings.Replace(part,
+			`name="file"`, `name="other"`, 1) + "--B--\r\n"},
+		{true, 0, 0, "B", "", "", "", strings.Replace(part,
+			`filename="a.txt"`, "filename=\"a\r\nX: y.txt\"", 1) + "--B--\r\n"},
+		{true, 0, 0, "B", "", "", "", strings.Replace(part,
+			`filename="a.txt"`, `filename*=UTF-8''%E2%80%AEa.txt`, 1) +
+			"--B--\r\n"},
+		{true, 0, 0, "B", "", "", "", "--B--\r\n"},
+		{true, 0, 0, "", "", "", "", part + "--B--\r\n"},
+		{true, 0, 0, "B", "", "", "", ""},
+	} {
+		f.Add(s.raw, s.files, s.layout, uint32(total), s.boundary, s.names,
+			s.down, s.dur, []byte(s.content))
+	}
+
+	f.Add(false, uint8(1), uint8(0), uint32(10), "boundary", "a.txt", "",
+		"", []byte("hello world"))
+	over, _ := build(false, 1, 0, "boundary", "big.bin", "", "", nil)
+	for _, n := range []int{int(limit) - len(over), int(limit) - len(over) + 1} {
+		f.Add(false, uint8(1), uint8(0), uint32(total), "boundary",
+			"big.bin", "", "", bytes.Repeat([]byte("x"), n))
+	}
+	f.Add(false, uint8(2), uint8(0), uint32(total), "boundary",
+		"a.bin|b.bin", "", "", bytes.Repeat([]byte("y"), 1_200_000))
+
+	f.Fuzz(func(t *testing.T, raw bool, files, layout uint8, room uint32,
+		boundary, names, downloads, duration string, content []byte) {
+		app.ClearStorage()
+		app.RequestThrottle = auth.RequestThrottle{}
+
+		stored := max(total-int64(room), 0)
+		app.AddFiles([]*storage.File{{ID: "1stored", Name: "stored.bin",
+			Data: full[:stored], Bytes: int(stored)}}, 0)
+
+		body, ct := build(raw, files, layout, boundary, names,
+			downloads, duration, content)
+
+		want := http.StatusOK
+		var form *multipart.Form
+		if int64(len(body)) > limit {
+			want = http.StatusRequestEntityTooLarge
+		} else {
+			_, params, err := mime.ParseMediaType(ct)
+			if err == nil {
+				form, err = multipart.NewReader(bytes.NewReader(body),
+					params["boundary"]).ReadForm(limit)
+			}
+			if err != nil {
+				form, want = nil, http.StatusBadRequest
+			}
+		}
+
+		var parts []*multipart.FileHeader
+		if form != nil {
+			defer func() { _ = form.RemoveAll() }()
+			var size int64
+			for _, headers := range form.File {
+				for _, fh := range headers {
+					size += fh.Size
+				}
+			}
+
+			parts = form.File["file"]
+			switch {
+			case stored+size > total:
+				want = http.StatusRequestEntityTooLarge
+			case len(parts) == 0 ||
+				len(parts) > app.FileLimits.MaxSelectFiles:
+				want = http.StatusBadRequest
+			}
+		}
+
+		req := httptest.NewRequestWithContext(t.Context(),
+			http.MethodPost, app.Upload, bytes.NewReader(body))
+		req.Header.Set("Content-Type", ct)
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, req)
+		if req.MultipartForm != nil {
+			_ = req.MultipartForm.RemoveAll()
+		}
+
+		if rr.Code != want || int64(app.FilesBytes()) > total {
+			t.Fatalf("%d-byte body, %d files: status %d, want %d; "+
+				"%d bytes stored", len(body), len(parts), rr.Code, want,
+				app.FilesBytes())
+		}
+
+		if want != http.StatusOK {
+			if len(app.Files) != 1 || app.Files["1stored"] == nil {
+				t.Fatalf("refused upload left %d files", len(app.Files))
+			}
+			return
+		}
+
+		var got []storage.File
+		_ = json.Unmarshal(rr.Body.Bytes(), &got)
+		if len(got) != len(parts) || len(app.Files) != 1+len(parts) {
+			t.Fatalf("%d files sent, %d answered, %d stored",
+				len(parts), len(got), len(app.Files)-1)
+		}
+
+		first := url.Values{}
+		for _, k := range []string{formFieldDownloads, formFieldDuration} {
+			if v := form.Value[k]; len(v) > 0 {
+				first.Set(k, v[0])
+			}
+		}
+		r := &http.Request{Form: first}
+		allow := parseFormInt(r, formFieldDownloads,
+			app.Downloads, app.FileLimits.MaxDownloads)
+		life := parseFormDuration(r, formFieldDuration,
+			app.Expiration.Duration, app.FileLimits.MaxDuration)
+		for i, fh := range parts {
+			p, err := fh.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, _ := io.ReadAll(p)
+			_ = p.Close()
+
+			file := app.Files[got[i].ID]
+			if file == nil {
+				t.Fatalf("file %d %q not stored", i, fh.Filename)
+			}
+
+			name := storage.SanitizeName(fh.Filename,
+				app.FileLimits.NameExtraChars, app.FileLimits.NameLength)
+			if file.Name != name || !bytes.Equal(file.Data, data) ||
+				file.Allow != allow || file.Duration != life {
+				t.Fatalf("file %d %q: stored %q, %d bytes, %d downloads, "+
+					"%v; want %q, %d, %d, %v", i, fh.Filename, file.Name,
+					len(file.Data), file.Allow, file.Duration, name,
+					len(data), allow, life)
+			}
+		}
+	})
 }

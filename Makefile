@@ -92,7 +92,6 @@ prep-build:
 
 build: prep-build
 	@$(CMD_BUILD)
-	@file "$(RELEASE)/$(BINNAME)"
 
 debug:   ARG += -debug
 version: ARG += -version
