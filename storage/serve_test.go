@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"mime"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -56,10 +57,12 @@ func TestFileServeDispositionEscape(t *testing.T) {
 
 // TestFileServeHeaders tests Serve sets length, type and nosniff.
 func TestFileServeHeaders(t *testing.T) {
+	const body = "<html>hi</html>"
+	length := strconv.Itoa(len(body))
 	f := &File{
 		Name:   "page.html",
-		Data:   []byte("<html>hi</html>"),
-		Length: "15",
+		Data:   []byte(body),
+		Length: length,
 		Type:   "application/octet-stream",
 	}
 
@@ -67,7 +70,7 @@ func TestFileServeHeaders(t *testing.T) {
 	f.Serve(rec)
 
 	for header, want := range map[string]string{
-		"Content-Length":         "15",
+		"Content-Length":         length,
 		"Content-Type":           "application/octet-stream",
 		"X-Content-Type-Options": "nosniff",
 	} {
@@ -75,7 +78,7 @@ func TestFileServeHeaders(t *testing.T) {
 			t.Errorf("%s = %q; want %q", header, got, want)
 		}
 	}
-	if rec.Body.String() != "<html>hi</html>" {
+	if rec.Body.String() != body {
 		t.Errorf("body = %q", rec.Body.String())
 	}
 }

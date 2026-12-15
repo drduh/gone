@@ -1,7 +1,11 @@
 package storage
 
 import (
+	"net/url"
 	"reflect"
+	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -186,23 +190,23 @@ func TestMessageParts(t *testing.T) {
 		},
 		{
 			name: "separated by comma",
-			data: "https://a.com,https://b.com",
+			data: "https://a.example,https://b.example",
 			want: []MessageParts{
-				{Text: "https://a.com",
-					URL: "https://a.com", HasURL: true},
+				{Text: "https://a.example",
+					URL: "https://a.example", HasURL: true},
 				{Text: ","},
-				{Text: "https://b.com",
-					URL: "https://b.com", HasURL: true},
+				{Text: "https://b.example",
+					URL: "https://b.example", HasURL: true},
 			},
 		},
 		{
 			name: "two urls with no separator",
-			data: "https://a.comhttps://b.com",
+			data: "https://a.examplehttps://b.example",
 			want: []MessageParts{
-				{Text: "https://a.com",
-					URL: "https://a.com", HasURL: true},
-				{Text: "https://b.com",
-					URL: "https://b.com", HasURL: true},
+				{Text: "https://a.example",
+					URL: "https://a.example", HasURL: true},
+				{Text: "https://b.example",
+					URL: "https://b.example", HasURL: true},
 			},
 		},
 		{
@@ -254,10 +258,10 @@ func TestMessageParts(t *testing.T) {
 		},
 		{
 			name: "ipv4 host",
-			data: "http://192.168.1.1/admin",
+			data: "http://203.0.113.1/admin",
 			want: []MessageParts{
-				{Text: "http://192.168.1.1/admin",
-					URL: "http://192.168.1.1/admin", HasURL: true},
+				{Text: "http://203.0.113.1/admin",
+					URL: "http://203.0.113.1/admin", HasURL: true},
 			},
 		},
 		{
@@ -290,20 +294,20 @@ func TestMessageParts(t *testing.T) {
 		},
 		{
 			name: "url with balanced parentheses",
-			data: "https://en.wikipedia.org/wiki/Go_(programming_language)",
+			data: "https://en.wiki.example/wiki/Go_(programming_language)",
 			want: []MessageParts{
-				{Text: "https://en.wikipedia.org/wiki/Go_(programming_language)",
-					URL:    "https://en.wikipedia.org/wiki/Go_(programming_language)",
+				{Text: "https://en.wiki.example/wiki/Go_(programming_language)",
+					URL:    "https://en.wiki.example/wiki/Go_(programming_language)",
 					HasURL: true},
 			},
 		},
 		{
 			name: "wrapped url with parentheses wrapped",
-			data: "(see https://en.wikipedia.org/wiki/Go_(programming_language))",
+			data: "(see https://en.wiki.example/wiki/Go_(programming_language))",
 			want: []MessageParts{
 				{Text: "(see "},
-				{Text: "https://en.wikipedia.org/wiki/Go_(programming_language)",
-					URL:    "https://en.wikipedia.org/wiki/Go_(programming_language)",
+				{Text: "https://en.wiki.example/wiki/Go_(programming_language)",
+					URL:    "https://en.wiki.example/wiki/Go_(programming_language)",
 					HasURL: true},
 				{Text: ")"},
 			},
@@ -372,12 +376,12 @@ func TestMessageParts(t *testing.T) {
 		},
 		{
 			name: "empty string",
-			data: "https://www.café.com/./path/../path2/",
+			data: "https://www.café.example/./path/../path2/",
 			want: []MessageParts{
 				{Text: "https://www.caf",
 					URL:    "https://www.caf",
 					HasURL: true},
-				{Text: "é.com/./path/../path2/",
+				{Text: "é.example/./path/../path2/",
 					HasURL: false},
 			},
 		},
@@ -394,4 +398,92 @@ func TestMessageParts(t *testing.T) {
 			}
 		})
 	}
+}
+
+// FuzzMessageParts checks message parts rejoin to the text, links
+// are http or https with a host, and plain links are whole.
+func FuzzMessageParts(f *testing.F) {
+	for _, s := range []string{
+		"https://a.examplehttps://b.example",
+		"http://a.example,HTTPS://b.example;ftp://c",
+		"http://https://a.example", "https://a.example/https://b.example/",
+		"(https://a.example)", "[https://a.example]", "{https://a.example}",
+		"<https://a.example>", `"https://a.example"`, "'https://a.example'",
+		"(see https://a.example/Go_(lang))", "[x](https://a.example/(y)))",
+		"see https://a.example.", "https://a.example?!",
+		"https://a.example),;:'",
+		"http://a.example:0/", "http://a.example:65536/",
+		"http://a.example:65535", "http://a.example:1",
+		"http://a.example:/", "http://a.example:080 x",
+		"http://[::1]:8080/", "http://[::1]", "http://[fe80::1%25en0]/",
+		"http://[::1", "http://[]/", "https://[2001:db8::1]:0/",
+		"http://[::ffff:127.0.0.1]", "http://[v1.fe80::]/",
+		"http://user@@a.example", "http://a.example:abc",
+		"http://a..example", "http://com.",
+		"https://a.example/%20%zz", "https://a.example/%", "https://%61.example",
+		"http://%41:%42@a.example/%2F", "HTTPS://A.EXAMPLE", "hTtP://a.example/X",
+		"HTTP://", "https://", "http://.", "http://...,;:!?",
+		"https:///a.example", "https://u:p@a.example/", "https://a.example#x#y",
+		"https://javascript:alert(1)@a.example", "javascript://a.example/%0a1",
+		"jAvAsCrIpT:https://a.example", "data:https://a.example",
+		"data:text/html,<b>x</b>", "https://www.café.example/./x/../y/",
+		"visit https://example。com/docs", "https://a.example．",
+		"https://a.example\\docs", "http://2130706433/x",
+		"https://a.example\u3000x",
+		"0", "-5", "2.5", "999", "", "   ", strings.Repeat("W", 300),
+		"Ünïcödé café naïve", "🙂🔥👨‍👩‍👧", "<b>bold</b><script>x()</script>",
+		"'; DROP TABLE x; --", "%s %d %n %Y %%", "../../etc/passwd",
+		"\u202eevil", "a\tb", "198.51.100.1", "::1", "#route/x", "\\",
+		"a\u200bb\u200cc\ufeffd", "مرحبا بالعالم", "\u0000nul",
+		"javascript:alert(1)", "http://127.0.0.1/" + strings.Repeat("p/", 300),
+		"&amp;&lt;&#0;", `{{.}}{{printf "%s" .}}`, "${7*7}",
+		"\x00", "\xff\xfe", "a\r\r\nb", "\v\f", "\u00a0", "\u0085",
+		"ſ", "\u212a", "İ", "a==b", "=", ";;;", `"""`, "(((",
+	} {
+		f.Add(s)
+	}
+
+	plain := regexp.MustCompile(`([hH][tT][tT][pP][sS]?://` +
+		`(?i:[a-z0-9]+(?:[.-][a-z0-9]+)*)(?::(\d+))?(?i:(?:/[a-z0-9]*)*))` +
+		`(?i:[^a-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]|$)`)
+	validPort := func(p string) bool {
+		n, err := strconv.ParseUint(p, 10, 16)
+		return p == "" || err == nil && n > 0
+	}
+
+	f.Fuzz(func(t *testing.T, data string) {
+		var joined strings.Builder
+		links := make(map[int]string)
+		for _, p := range (Message{Data: data}).GetParts() {
+			if p.HasURL {
+				links[joined.Len()] = p.URL
+				noFragment, _, _ := strings.Cut(p.URL, "#")
+				u, err := url.Parse(noFragment)
+				scheme, _, _ := strings.Cut(strings.ToLower(p.URL), "://")
+				if p.Text != p.URL || err != nil ||
+					scheme != "http" && scheme != "https" ||
+					u.Hostname() == "" || !validPort(u.Port()) {
+					t.Fatalf("%q: link %q shown as %q",
+						data, p.URL, p.Text)
+				}
+			}
+			joined.WriteString(p.Text)
+		}
+
+		if joined.String() != data {
+			t.Fatalf("%q: parts join to %q", data, joined.String())
+		}
+
+		for _, m := range plain.FindAllStringSubmatchIndex(data, -1) {
+			link := data[m[2]:m[3]]
+			if m[4] >= 0 && !validPort(data[m[4]:m[5]]) {
+				continue
+			}
+
+			if links[m[2]] != link {
+				t.Fatalf("%q: %q not a link, got %q",
+					data, link, links[m[2]])
+			}
+		}
+	})
 }

@@ -78,7 +78,7 @@ func TestAuthorizePerClient(t *testing.T) {
 	if r.isAuthorizedAt(testAddr, limit, now) {
 		t.Fatal("expect deny for client at limit")
 	}
-	if !r.isAuthorizedAt("10.0.0.2", limit, now) {
+	if !r.isAuthorizedAt("198.51.100.2", limit, now) {
 		t.Fatal("expect allow for other client")
 	}
 }
@@ -88,12 +88,12 @@ func TestAuthorizeSweep(t *testing.T) {
 	now := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
 
 	r := newThrottle([]time.Time{now.Add(-2 * time.Minute)})
-	r.Clients["10.0.0.2"] = []time.Time{now.Add(-3 * time.Minute)}
+	r.Clients["198.51.100.2"] = []time.Time{now.Add(-3 * time.Minute)}
 	r.swept = now.Add(-2 * time.Minute)
 
-	r.isAuthorizedAt("10.0.0.3", 5, now)
+	r.isAuthorizedAt("198.51.100.3", 5, now)
 
-	if _, ok := r.Clients["10.0.0.2"]; ok {
+	if _, ok := r.Clients["198.51.100.2"]; ok {
 		t.Fatal("expect idle client pruned")
 	}
 	if got := len(r.Clients); got != 1 {

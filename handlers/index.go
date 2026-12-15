@@ -18,7 +18,7 @@ const contentSecurityPolicy = `
 	font-src        'none';
 	frame-ancestors 'none';
 	frame-src       'none';
-	img-src         'none';
+	img-src         data:;
 	manifest-src    'none';
 	media-src       'none';
 	object-src      'none';

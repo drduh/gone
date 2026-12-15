@@ -1,12 +1,17 @@
 package handlers
 
 import (
+	"html"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/drduh/gone/auth"
 )
 
 // TestGetDefaultTheme tests fixed and time-based themes.
@@ -133,4 +138,70 @@ func TestIndexTheme(t *testing.T) {
 		`aria-label="lime" aria-current="true"`) {
 		t.Error("expected the lime swatch marked current")
 	}
+}
+
+// FuzzTheme checks the theme the index shows and saves.
+func FuzzTheme(f *testing.F) {
+	app := newTestApp()
+	app.Require.Root = false
+	app.Style.AllowPick = true
+	mux := newTestMux(app)
+
+	themes := app.Style.Available
+	id := app.Cookie.ID
+	for _, s := range []string{
+		"", "light", "dark", "lime", "neon", "auto", "Dark", "dark ",
+		" dark", "solarized", "😀", "<script>", strings.Repeat("x", 500),
+		"0", "-5", "2.5", "999", "   ", strings.Repeat("W", 300),
+		"Ünïcödé café naïve", "🙂🔥👨‍👩‍👧", "日本語", "'; DROP TABLE x; --", //nolint:gosmopolitan
+		"<b>bold</b><script>x()</script>", "%s %d %n %Y %%", "\\",
+		"../../etc/passwd", "\u202eevil", "a\tb", "a\u200bb\u200cc\ufeffd",
+		"\u0000nul", `{{.}}{{printf "%s" .}}`, "&amp;&lt;&#0;",
+		"123", "x", "[]", "{}", "null", "[null]", `{"__proto__":{}}`,
+		strings.Repeat("y", 2048), "1e999", "undefined", "日本", //nolint:gosmopolitan
+		`"dark"`, "dark; " + id + "=lime", "lime;dark", id + "=dark",
+		"\x00", "\xff\xfe", "a\r\r\nb", "\v\f", "\u00a0", "\u0085",
+		"ſ", "\u212a", "İ", "a==b", "=", ";;;", `"""`, "(((",
+	} {
+		f.Add(s, "")
+		f.Add("", s)
+	}
+
+	f.Add("lime", "dark")
+	f.Add("nope", "lime")
+
+	f.Fuzz(func(t *testing.T, pick, cookie string) {
+		app.ClearStorage()
+		app.RequestThrottle = auth.RequestThrottle{}
+
+		req := httptest.NewRequestWithContext(t.Context(),
+			http.MethodGet,
+			"/?"+url.Values{formFieldTheme: {pick}}.Encode(), nil)
+		req.Header.Set("Cookie", id+"="+cookie)
+		saved := ""
+		if c, err := req.Cookie(id); err == nil {
+			saved = c.Value
+		}
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, req)
+
+		_, theme, _ := strings.Cut(rr.Body.String(), `data-theme="`)
+		theme, _, _ = strings.Cut(theme, `"`)
+		theme = html.UnescapeString(theme)
+		cookies := rr.Result().Cookies()
+		written := len(cookies) > 0
+		def := getDefaultTheme(app.Style.Theme)
+
+		switch {
+		case rr.Code != http.StatusOK,
+			!slices.Contains(themes, theme) && theme != def &&
+				(pick != "" || theme != saved),
+			slices.Contains(themes, pick) && theme != pick,
+			pick == "" && slices.Contains(themes, saved) && theme != saved,
+			written != (pick != "" || saved == ""),
+			written && (len(cookies) != 1 || cookies[0].Value != theme):
+			t.Fatalf("pick %q, saved %q: status %d, theme %q, cookies %v",
+				pick, saved, rr.Code, theme, cookies)
+		}
+	})
 }
