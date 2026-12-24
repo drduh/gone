@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/drduh/gone/auth"
@@ -47,6 +48,8 @@ func checkAuthorized(
 	r *http.Request) bool {
 	if !app.Authorize(clientAddr(r), app.ReqsPerMinute) {
 		auth.ApplyTarpit()
+		w.Header().Set("Retry-After",
+			strconv.Itoa(app.RetryAfter(clientAddr(r))))
 		Deny(w, http.StatusTooManyRequests, app.RateLimit)
 		return false
 	}
