@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/drduh/gone/config"
@@ -40,7 +41,8 @@ func Wall(app *config.App) http.HandlerFunc {
 				"user", req)
 		}
 
-		formContent := r.PostFormValue(formFieldWall)
+		formContent := strings.ReplaceAll(
+			r.PostFormValue(formFieldWall), "\r\n", "\n")
 		length := charCount(formContent)
 
 		if length > app.WallLimits.LengthChars {
