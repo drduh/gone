@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/drduh/gone/auth"
 	"github.com/drduh/gone/config"
@@ -75,7 +76,7 @@ func getToken(field string, r *http.Request) []byte {
 		value = r.PostFormValue(field)
 	}
 
-	return []byte(value)
+	return []byte(strings.TrimSpace(value))
 }
 
 // isAuthenticated returns true if authentication for a route
