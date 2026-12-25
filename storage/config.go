@@ -42,6 +42,9 @@ type Storage struct {
 
 	// Text messages
 	Messages []*Message `json:"messages,omitempty"`
+
+	// Number of the newest Message added
+	lastMessage int
 }
 
 // Snapshot is a detached copy of Storage for rendering.
@@ -120,7 +123,7 @@ type Message struct {
 	// Timing information
 	Time `json:"time"`
 
-	// Message count/order
+	// Message number
 	Count int `json:"count,omitempty"`
 
 	// Message content

@@ -7,6 +7,7 @@ func (s *Storage) ClearStorage() {
 
 	s.clearFiles()
 	s.clearMessages()
+	s.lastMessage = 0
 	s.clearWall()
 }
 
