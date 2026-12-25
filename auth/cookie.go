@@ -5,20 +5,6 @@ import (
 	"time"
 )
 
-// GetCookie returns a cookie value, creating one with
-// the defaultValue, if none exists.
-func GetCookie(w http.ResponseWriter, r *http.Request,
-	defaultValue, id string, t time.Duration) string {
-	cookie, err := r.Cookie(id)
-	if err != nil || cookie.Value == "" {
-		http.SetCookie(w, NewCookie(
-			defaultValue, id, t, IsTLS(r)))
-		return defaultValue
-	}
-
-	return cookie.Value
-}
-
 // IsTLS returns true if the request arrived over TLS.
 func IsTLS(r *http.Request) bool {
 	return r.TLS != nil
