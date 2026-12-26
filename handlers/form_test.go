@@ -91,7 +91,7 @@ func TestParseFormDuration(t *testing.T) {
 		{"zero", "/?duration=0s", def},
 		{"negative", "/?duration=-1h", def},
 		{"fraction", "/?duration=1.5h", 90 * time.Minute},
-		{"no-unit", "/?duration=3333", def},
+		{"no-unit", "/?duration=3333", 3333 * time.Second},
 		{"bad-unit", "/duration=8h", def},
 		{"large", "/?duration=9999h", maximum},
 		{"xlarge", "/?duration=99999999999h",
@@ -126,7 +126,8 @@ func TestParseFormDuration(t *testing.T) {
 		{"at-maximum", "/?duration=192h", maximum},
 		{"case-sensitive-unit", "/?duration=15M", def},
 		{"just-over-maximum", "/?duration=192h1ns", maximum},
-		{"unsupported-days", "/?duration=1d", def},
+		{"days", "/?duration=1d", 24 * time.Hour},
+		{"days-over-maximum", "/?duration=30d", maximum},
 		{"plus-zero", "/?duration=+0s", def},
 		{"negative-zero", "/?duration=-0s", def},
 		{"mixed-sign", "/?duration=1h-30m", def},
@@ -238,7 +239,7 @@ func FuzzParseForm(f *testing.F) {
 
 		dur := parseFormDuration(r, formFieldDuration,
 			defD, settings.Duration{Duration: maxD})
-		d, err := time.ParseDuration(strings.TrimSpace(text))
+		d, err := settings.ParseDuration(strings.TrimSpace(text))
 		valid = err == nil && d >= time.Second
 		switch {
 		case dur > maxD, dur < 1,

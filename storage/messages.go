@@ -1,6 +1,6 @@
 package storage
 
-// AddMessage stores m numbered after the last Message,
+// AddMessage stores m with the next unused number,
 // unless maxCount (0 for no limit) is already reached.
 func (s *Storage) AddMessage(m *Message, maxCount int) bool {
 	s.Lease.Lock()
@@ -10,7 +10,8 @@ func (s *Storage) AddMessage(m *Message, maxCount int) bool {
 		return false
 	}
 
-	m.Count = len(s.Messages) + 1
+	s.lastMessage++
+	m.Count = s.lastMessage
 	s.Messages = append(s.Messages, m)
 	s.countMessages()
 
@@ -31,8 +32,7 @@ func (s *Storage) GetMessage(count int) (Message, bool) {
 	return Message{}, false
 }
 
-// DeleteMessage removes the Message numbered count
-// and renumbers the remainder.
+// DeleteMessage removes the Message numbered count.
 func (s *Storage) DeleteMessage(count int) bool {
 	s.Lease.Lock()
 	defer s.Lease.Unlock()
@@ -44,9 +44,6 @@ func (s *Storage) DeleteMessage(count int) bool {
 
 		s.Messages = append(
 			s.Messages[:i], s.Messages[i+1:]...)
-		for i, remaining := range s.Messages {
-			remaining.Count = i + 1
-		}
 		s.countMessages()
 
 		return true

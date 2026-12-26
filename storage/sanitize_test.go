@@ -47,14 +47,14 @@ func TestTruncateName(t *testing.T) {
 		length int
 		want   string
 	}{
-		{"shrt", ".exceedinglylongext", 10, "shrt.exce"},
-		{"base", ".longextension", 12, "base.long"},
+		{"shrt", ".exceedinglylongext", 10, "shrt.excee"},
+		{"base", ".longextension", 12, "base.longext"},
 		{"exactfit", ".jpeg", 13, "exactfit.jpeg"},
 		{"longfilename", ".txt", 10, "longfi.txt"},
-		{"file", ". . .   long", 12, "file...lo"},
+		{"file", ". . .   long", 12, "file. . ."},
 		{"truncatebase", ".png", 8, "trun.png"},
-		{"onlybase", ".toolong", 8, "onl.tool"},
-		{"test", "test ext", 18, "testteste"},
+		{"onlybase", ".toolong", 8, "onlybase"},
+		{"test", "test ext", 18, "testtest ext"},
 		{"short", ".dat", 9, "short.dat"},
 		{"example", "", 5, "examp"},
 		{"", ".zip", 5, ".zip"},
@@ -81,15 +81,15 @@ func TestSanitizeName(t *testing.T) {
 		{"my@invalid#name?.txt", extraChars, 20, "myinvalidname.txt"},
 		{"averylongfilename.png", extraChars, 15, "averylongfi.png"},
 		{"my.file.name.txt", extraChars, 20, "my.file.name.txt"},
-		{".hiddenfile", extraChars, 15, defaultName + ".hidd"},
+		{".hiddenfile", extraChars, 15, "defa.hiddenfile"},
 		{"myfilename.png", extraChars, 20, "myfilename.png"},
 		{"/path/to/file.txt", extraChars, 20, "file.txt"},
 		{"myfilenames", extraChars, 10, "myfilename"},
 		{"@#$%^&*.png", extraChars, 20, defaultName},
 		{"!@#$%^&*()[]{}<>", extraChars, 20, defaultName},
-		{"!@# a copy.alongext", extraChars, 20, "a copy.alon"},
+		{"!@# a copy.alongext", extraChars, 20, "a copy.alongext"},
 		{"<>$ a copy.m", extraChars, 10, "a copy.m"},
-		{"a copy.my copy", extraChars, 15, "a copy.myco"},
+		{"a copy.my copy", extraChars, 15, "a copy.my copy"},
 		{"filename.", extraChars, 15, "filename."},
 		{"/etc/passwd", extraChars, 20, "passwd"},
 		{"./etc/passwd", extraChars, 20, "passwd"},
@@ -104,7 +104,7 @@ func TestSanitizeName(t *testing.T) {
 		{"..\\..\\..\\etc\\passwd", extraChars, 20, "passwd"},
 		{"..%2F..%2F..%2Fetc%2Fpasswd", extraChars, 20, "passwd"},
 		{"..%252F..%252F..%252Fetc%252Fpasswd", extraChars, 20,
-			"..2F..2F..2Fet"},
+			"..2F...2Fetc2Fpasswd"},
 		{"payload.ph%p.txt", extraChars, 20, defaultName},
 		{"payload.ph%61.txt", extraChars, 20, "payload.pha.txt"},
 		{"...........", extraChars, 20, "..........."},
@@ -138,7 +138,7 @@ func TestSanitizeName(t *testing.T) {
 		{"unicøde.txt", extraChars, 20, "unicde.txt"},
 		{`""foo.txt`, extraChars, 20, "foo.txt"},
 		{"example." + strings.Repeat("x", 1000), extraChars, 20,
-			"example.xxxx"},
+			"example.xxxxxxxxxxxx"},
 		{strings.Repeat("a", 1000) + ".txt", extraChars, 50,
 			strings.Repeat("a", 46) + ".txt"},
 		{strings.Repeat(".", 200), extraChars, 80,
@@ -167,9 +167,11 @@ func TestSanitizeName(t *testing.T) {
 		{"100%real.txt", extraChars, 30, defaultName},
 		{`\\server\share\secret.txt`, extraChars, 20, "secret.txt"},
 		{"..%5C..%5Cetc%5Cpasswd", extraChars, 20, "passwd"},
-		{"..%255C..%255Cetc%255Cpasswd", extraChars, 20, "..5C..5Cet"},
-		{"file.txt\r\nSet-Cookie: sess=evil", extraChars, 40, "file.txtS"},
-		{"file.txt\r\nX-Injected: true", extraChars, 40, "file.txtX"},
+		{"..%255C..%255Cetc%255Cpasswd", extraChars, 20, "..5C..5Cetc5Cpasswd"},
+		{"file.txt\r\nSet-Cookie: sess=evil", extraChars, 40,
+			"file.txtSet-Cookie sessevil"},
+		{"file.txt\r\nX-Injected: true", extraChars, 40,
+			"file.txtX-Injected true"},
 		{"file.txt\nLocation: https://evil.com", extraChars, 50, "evil.com"},
 		{"Invoice #123.pdf", extraChars, 20, "Invoice 123.pdf"},
 		{"café-menu_2026.pdf", extraChars, 20, "caf-menu_2026.pdf"},
@@ -195,14 +197,14 @@ func TestSanitizeName(t *testing.T) {
 		{"file.", extraChars, 30, "file."},
 		{"file.txt   ", extraChars, 30, "file.txt"},
 		{"file..txt", extraChars, 30, "file..txt"},
-		{" file . txt ", extraChars, 30, "file.txt"},
+		{" file . txt ", extraChars, 30, "file . txt"},
 		{"file%0D%0Ainjected.txt", extraChars, 30, "fileinjected.txt"},
 		{"file%09tab.txt", extraChars, 30, "filetab.txt"},
 		{"file%FF.txt", extraChars, 30, "file.txt"},
 		{"file.txt", extraChars, -1, defaultName},
 		{"file.txt", extraChars, 0, defaultName},
-		{"file.txt", extraChars, 1, defaultName},
-		{"file.txt", extraChars, 4, ".txt"},
+		{"file.txt", extraChars, 1, "f"},
+		{"file.txt", extraChars, 4, "file"},
 		{"file.txt", extraChars, 5, "f.txt"},
 	}
 	for _, test := range tests {
@@ -245,6 +247,8 @@ func FuzzSanitizeName(f *testing.F) {
 	f.Add("0.", byte(6))
 	f.Add("0000000 0", byte(2))
 	f.Add("ab cd.txt", byte(4))
+	f.Add("000.0 00.0000000", byte(2))
+	f.Add(".000000.000000", byte(4))
 
 	f.Fuzz(func(t *testing.T, input string, opts byte) {
 		extra := []string{extraChars, ""}[opts&1]
@@ -276,4 +280,17 @@ func FuzzSanitizeName(f *testing.F) {
 func isNameChar(r rune, extra string) bool {
 	return 'a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' ||
 		'0' <= r && r <= '9' || strings.ContainsRune(extra, r)
+}
+
+// TestSanitizeNameFits tests a name within the limit is kept whole.
+func TestSanitizeNameFits(t *testing.T) {
+	for _, name := range []string{
+		"fix.patch", "budget.numbers", "site.webmanifest",
+		"site.webmanifestor", "notes.finalversion",
+		"Budget v1.2-draft-for-review", "a copy.my copy",
+	} {
+		if got := SanitizeName(name, extraChars, len(name)); got != name {
+			t.Errorf("SanitizeName(%q) = %q", name, got)
+		}
+	}
 }

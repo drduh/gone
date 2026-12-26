@@ -57,7 +57,7 @@ func parseFormDuration(
 		return def
 	}
 
-	d, err := time.ParseDuration(input)
+	d, err := settings.ParseDuration(input)
 	if err != nil {
 		return def
 	}

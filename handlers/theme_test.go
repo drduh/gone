@@ -60,6 +60,20 @@ func TestGetTheme(t *testing.T) {
 	}
 }
 
+// TestThemeSaved tests a theme is saved only when picked.
+func TestThemeSaved(t *testing.T) {
+	for path, want := range map[string]int{"/": 0, "/?theme=dark": 1} {
+		rr := httptest.NewRecorder()
+		getTheme(rr, httptest.NewRequestWithContext(t.Context(),
+			http.MethodGet, path, nil),
+			"lime", "id", time.Hour, []string{"dark"})
+
+		if got := rr.Result().Cookies(); len(got) != want {
+			t.Errorf("%s saved %v; want %d", path, got, want)
+		}
+	}
+}
+
 // TestIndexOptions tests index rendering with CSP and
 // theme picking disabled, and with a theme selected.
 func TestIndexOptions(t *testing.T) {
@@ -198,7 +212,7 @@ func FuzzTheme(f *testing.F) {
 				(pick != "" || theme != saved),
 			slices.Contains(themes, pick) && theme != pick,
 			pick == "" && slices.Contains(themes, saved) && theme != saved,
-			written != (pick != "" || saved == ""),
+			written != (pick != ""),
 			written && (len(cookies) != 1 || cookies[0].Value != theme):
 			t.Fatalf("pick %q, saved %q: status %d, theme %q, cookies %v",
 				pick, saved, rr.Code, theme, cookies)

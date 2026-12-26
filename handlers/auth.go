@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/drduh/gone/auth"
 	"github.com/drduh/gone/config"
@@ -46,6 +48,8 @@ func checkAuthorized(
 	r *http.Request) bool {
 	if !app.Authorize(clientAddr(r), app.ReqsPerMinute) {
 		auth.ApplyTarpit()
+		w.Header().Set("Retry-After",
+			strconv.Itoa(app.RetryAfter(clientAddr(r))))
 		Deny(w, http.StatusTooManyRequests, app.RateLimit)
 		return false
 	}
@@ -75,7 +79,7 @@ func getToken(field string, r *http.Request) []byte {
 		value = r.PostFormValue(field)
 	}
 
-	return []byte(value)
+	return []byte(strings.TrimSpace(value))
 }
 
 // isAuthenticated returns true if authentication for a route

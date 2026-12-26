@@ -42,6 +42,7 @@ func registerAssets(mux *http.ServeMux, app *config.App) {
 	if _, err := os.Stat(pathAssets); err != nil {
 		app.Log.Warn("missing assets",
 			"path", pathAssets)
+		app.Assets = ""
 		return
 	}
 

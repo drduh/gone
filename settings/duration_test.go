@@ -35,3 +35,29 @@ func TestDurationUnmarshal(t *testing.T) {
 		}
 	}
 }
+
+// TestParseDuration tests days and bare seconds on top of Go durations.
+func TestParseDuration(t *testing.T) {
+	for in, want := range map[string]time.Duration{
+		"2d":      48 * time.Hour,
+		"1d12h":   36 * time.Hour,
+		"3600":    time.Hour,
+		"90m":     90 * time.Minute,
+		"1.5h":    90 * time.Minute,
+		"106751d": 106751 * 24 * time.Hour,
+	} {
+		if got, err := ParseDuration(in); err != nil || got != want {
+			t.Errorf("%q = %v, %v; want %v", in, got, err, want)
+		}
+	}
+
+	for _, in := range []string{
+		"", "d", "-1d", "+1d", "1.5d", "1h2d", "1d1d", "1dd", "1d5",
+		"1d-1h", "1d+1h", "1_0d", "106752d", "4294967295d",
+		"4294967296d", "99999999999999999999d",
+	} {
+		if got, err := ParseDuration(in); err == nil {
+			t.Errorf("%q = %v; want an error", in, got)
+		}
+	}
+}
