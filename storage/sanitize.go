@@ -6,10 +6,7 @@ import (
 	"strings"
 )
 
-const (
-	defaultName  = "default"
-	maxExtLength = 5
-)
+const defaultName = "default"
 
 // SanitizeName validates strings for use as filename.
 func SanitizeName(input, extraChars string, maxLength int) string {
@@ -31,16 +28,16 @@ func SanitizeName(input, extraChars string, maxLength int) string {
 		return defaultName
 	}
 
-	f = removeInvalidChars(f, extraChars)
+	f = strings.TrimSpace(removeInvalidChars(f, extraChars))
 
 	ext := filepath.Ext(f)
 	base := strings.TrimSuffix(f, ext)
-	if strings.TrimSpace(base) == "" {
+	if base == "" {
 		base = defaultName
 	}
 
 	name := truncateName(base, ext, maxLength)
-	if name == "." || name == ".." {
+	if name == ".." || name == filepath.Ext(name) {
 		return defaultName
 	}
 
@@ -64,29 +61,22 @@ func removeInvalidChars(filename string, allowed string) string {
 }
 
 // truncateName trims a filename string to max size,
-// preserving reasonably-sized original file extensions.
+// shortening the base first to keep the extension.
 func truncateName(base string, ext string, maxLength int) string {
 	if maxLength <= 0 {
 		return defaultName
 	}
 
-	ext = strings.ReplaceAll(ext, " ", "")
-	if len(ext) > maxExtLength {
-		ext = ext[:maxExtLength]
+	name := base + ext
+	if len(name) <= maxLength {
+		return name
 	}
 
-	base = strings.TrimSpace(base)
-	totalLength := len(base) + len(ext)
-	if totalLength <= maxLength {
-		return base + ext
+	if room := maxLength - len(ext); room > 0 {
+		return strings.TrimSpace(base[:room]) + ext
 	}
 
-	allowedBaseLength := maxLength - len(ext)
-	if allowedBaseLength > 0 {
-		return strings.TrimSpace(base[:allowedBaseLength]) + ext
-	}
-
-	return ext[:maxLength]
+	return strings.TrimSpace(name[:maxLength])
 }
 
 // isAllowedChar returns true if a character is allowed.

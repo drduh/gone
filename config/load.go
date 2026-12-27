@@ -1,6 +1,8 @@
 package config
 
 import (
+	"strings"
+
 	"github.com/drduh/gone/audit"
 	"github.com/drduh/gone/auth"
 	"github.com/drduh/gone/settings"
@@ -41,6 +43,7 @@ func Load() *App {
 	if authToken != "" {
 		app.Basic.Token = authToken
 	}
+	app.Basic.Token = strings.TrimSpace(app.Basic.Token)
 	if app.Basic.Token == "" {
 		app.Basic.Token = util.GetRandom("mask")
 	}

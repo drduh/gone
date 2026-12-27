@@ -14,66 +14,32 @@ const (
 	cookieValue = "cookie-value"
 )
 
-// TestCookieExists tests GetCookie reads a cookie when it exists.
-func TestCookieExists(t *testing.T) {
-	req := httptest.NewRequestWithContext(t.Context(),
-		http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{
-		Name:     cookieID,
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		Secure:   true,
-		Value:    cookieValue},
-	)
-
-	rr := httptest.NewRecorder()
-
-	result := GetCookie(rr, req, "default-value", cookieID, time.Hour)
-	if result != cookieValue {
-		t.Errorf("Expected %q, got %q", cookieValue, result)
-	}
-}
-
-// TestCookieNotExists tests GetCookie sets and reads a cookie
-// when it does not exist.
-func TestCookieNotExists(t *testing.T) {
+// TestCookieHTTP tests cookie attributes over plain HTTP.
+func TestCookieHTTP(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(),
 		http.MethodGet, "/", nil)
 
-	rr := httptest.NewRecorder()
-
-	result := GetCookie(rr, req, cookieValue, cookieID, time.Hour)
-	if result != cookieValue {
-		t.Errorf("Expected %q, got %q", cookieValue, result)
+	cookie := NewCookie(cookieValue, cookieID, cookieTime, IsTLS(req))
+	if cookie.Value != cookieValue {
+		t.Errorf("Expected %q, got %q", cookieValue, cookie.Value)
 	}
-
-	cookies := rr.Result().Cookies()
-	if len(cookies) != 1 ||
-		cookies[0].Name != cookieID ||
-		cookies[0].Value != cookieValue {
-		t.Errorf("Cookie was not set correctly")
-	}
-	if !cookies[0].HttpOnly {
+	if !cookie.HttpOnly {
 		t.Errorf("Expected HttpOnly=true, got false")
 	}
-	if cookies[0].SameSite != cookieMode {
-		t.Errorf("Expected SameSite=%d, got %d", cookieMode, cookies[0].SameSite)
+	if cookie.SameSite != cookieMode {
+		t.Errorf("Expected SameSite=%d, got %d", cookieMode, cookie.SameSite)
 	}
-	if cookies[0].Secure {
+	if cookie.Secure {
 		t.Errorf("Expected Secure=false over HTTP, got true")
 	}
 }
 
-// TestCookieSecureTLS tests GetCookie sets Secure over TLS.
+// TestCookieSecureTLS tests Secure is set over TLS.
 func TestCookieSecureTLS(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(),
 		http.MethodGet, "https://localhost/", nil)
 
-	rr := httptest.NewRecorder()
-	GetCookie(rr, req, cookieValue, cookieID, time.Hour)
-
-	cookies := rr.Result().Cookies()
-	if len(cookies) != 1 || !cookies[0].Secure {
+	if !NewCookie(cookieValue, cookieID, cookieTime, IsTLS(req)).Secure {
 		t.Errorf("Expected Secure=true over TLS")
 	}
 }

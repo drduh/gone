@@ -10,8 +10,10 @@
   {{ if .Theme -}}
   <link href="data:,"
          rel="icon">
+  {{- if .Paths.Assets }}
   <link href="{{ .Paths.Assets }}style.css"
          rel="stylesheet">
+  {{- end }}
   {{- end }}
 </head>
 {{ end }}

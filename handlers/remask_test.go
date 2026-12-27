@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -70,6 +71,10 @@ func TestRateLimit(t *testing.T) {
 	assertStatus(t, rr, http.StatusTooManyRequests)
 	if !strings.Contains(rr.Body.String(), app.RateLimit) {
 		t.Fatalf("body = %q", rr.Body.String())
+	}
+	wait, err := strconv.Atoi(rr.Header().Get("Retry-After"))
+	if err != nil || wait < 1 || wait > 60 {
+		t.Fatalf("Retry-After = %d, %v; want 1 to 60", wait, err)
 	}
 	assertStatus(t, get("198.51.100.2:1"), http.StatusOK)
 }

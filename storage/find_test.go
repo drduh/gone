@@ -1,6 +1,10 @@
 package storage
 
-import "testing"
+import (
+	"strconv"
+	"testing"
+	"time"
+)
 
 // TestFindFileID tests a File found in Storage by id.
 func TestFindFileID(t *testing.T) {
@@ -69,5 +73,23 @@ func TestFindFileEmptyStorage(t *testing.T) {
 	got := s.FindFile("file1")
 	if got != nil {
 		t.Fatalf("FindFile returned %#v; want nil", got)
+	}
+}
+
+// TestFindFileNewest tests the newest of several Files with one name.
+func TestFindFileNewest(t *testing.T) {
+	now := time.Now()
+	s := &Storage{Files: map[string]*File{}}
+
+	for i := range 9 {
+		id := strconv.Itoa(i)
+		s.Files[id] = &File{ID: id, Name: "same",
+			UploadTime: now.Add(-time.Duration(i) * time.Second)}
+	}
+
+	for range 50 {
+		if got := s.FindFile("same"); got.ID != "0" {
+			t.Fatalf("FindFile returned %q; want %q", got.ID, "0")
+		}
 	}
 }

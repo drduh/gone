@@ -58,8 +58,7 @@ func TestMessageGetErrors(t *testing.T) {
 	}
 }
 
-// TestMessageDelete tests deleting a Message by count,
-// renumbering, JSON and browser responses.
+// TestMessageDelete tests deleting a Message by count.
 func TestMessageDelete(t *testing.T) {
 	app := newTestAppWithStorage()
 	app.Require.MessageDelete = false
@@ -69,19 +68,38 @@ func TestMessageDelete(t *testing.T) {
 	rr := serveRequest(t, app, req)
 	assertStatus(t, rr, http.StatusOK)
 
-	if len(app.Messages) != 1 || app.Messages[0].Count != 1 ||
+	if len(app.Messages) != 1 || app.Messages[0].Count != 2 ||
 		app.Messages[0].Data != testContentMsgs+"2" {
-		t.Fatalf("messages = %+v; want renumbered 2nd",
+		t.Fatalf("messages = %+v; want 2nd kept as is",
 			app.Messages)
 	}
 
 	req = httptest.NewRequestWithContext(t.Context(),
-		http.MethodPost, app.Message+"/delete/1", nil)
+		http.MethodPost, app.Message+"/delete/2", nil)
 	req.Header.Set("Accept", "text/html")
 	rr = serveRequest(t, app, req)
 	assertStatus(t, rr, http.StatusSeeOther)
 	if len(app.Messages) != 0 {
 		t.Fatal("expected no messages left")
+	}
+}
+
+// TestMessageDeleteLate tests a late delete returns browsers to the index.
+func TestMessageDeleteLate(t *testing.T) {
+	app := newTestAppWithStorage()
+	app.Require.MessageDelete = false
+
+	req := httptest.NewRequestWithContext(t.Context(),
+		http.MethodPost, app.Message+"/delete/7", nil)
+	req.Header.Set("Accept", "text/html")
+	rr := serveRequest(t, app, req)
+	assertStatus(t, rr, http.StatusSeeOther)
+
+	if got := rr.Header().Get("Location"); got != app.Root {
+		t.Fatalf("Location = %q; want %q", got, app.Root)
+	}
+	if len(app.Messages) != 2 {
+		t.Fatal("expected messages unchanged")
 	}
 }
 
@@ -224,15 +242,16 @@ func FuzzMessageCount(f *testing.F) {
 		}
 
 		left := app.ListMessages()
-		renumbered := len(left) == len(want)
+		kept := len(left) == len(want)
 		shown := make([]string, 0, len(left))
 		for i, m := range left {
-			renumbered = renumbered && m.Data == want[i] && m.Count == i+1
+			kept = kept && m.Data == want[i] &&
+				m.Data == "message "+strconv.Itoa(m.Count)
 			shown = append(shown, strconv.Itoa(m.Count)+" "+m.Data)
 		}
 		if rr.Code >= http.StatusInternalServerError ||
 			!routed && rr.Code < http.StatusMultipleChoices ||
-			routed && rr.Code != code || !renumbered {
+			routed && rr.Code != code || !kept {
 			t.Fatalf("delete %q with %d stored: status %d, left %q",
 				seg, stored, rr.Code, shown)
 		}

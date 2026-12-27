@@ -187,15 +187,15 @@ func MessageDelete(app *config.App) http.HandlerFunc {
 			return
 		}
 
-		if !app.DeleteMessage(count) {
+		if app.DeleteMessage(count) {
+			app.Log.Info("deleted message",
+				"count", count,
+				"user", req)
+		} else if !wantsIndex(app, req) {
 			writeJSON(w, http.StatusNotFound,
 				errorJSON(app.MsgNotFound))
 			return
 		}
-
-		app.Log.Info("deleted message",
-			"count", count,
-			"user", req)
 
 		if wantsIndex(app, req) {
 			toPath(w, r, app.Root)

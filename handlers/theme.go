@@ -25,8 +25,7 @@ func getDefaultTheme(theme string) string {
 	return "dark"
 }
 
-// getTheme returns the CSS theme based on cookie preference,
-// setting the cookie value if none exists, or is invalid.
+// getTheme returns the picked theme, saving a new pick in a cookie.
 func getTheme(w http.ResponseWriter, r *http.Request,
 	defaultTheme, id string, t time.Duration, themes []string) string {
 	formContent := r.FormValue(formFieldTheme)
@@ -41,5 +40,10 @@ func getTheme(w http.ResponseWriter, r *http.Request,
 		return theme
 	}
 
-	return auth.GetCookie(w, r, defaultTheme, id, t)
+	cookie, err := r.Cookie(id)
+	if err != nil || cookie.Value == "" {
+		return defaultTheme
+	}
+
+	return cookie.Value
 }

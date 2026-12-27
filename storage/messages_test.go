@@ -1,8 +1,11 @@
 package storage
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-// TestMessagesLifecycle tests add, get, delete and renumber.
+// TestMessagesLifecycle tests add, get and delete.
 func TestMessagesLifecycle(t *testing.T) {
 	var s Storage
 
@@ -33,8 +36,8 @@ func TestMessagesLifecycle(t *testing.T) {
 
 	got := s.ListMessages()
 	if len(got) != 2 || got[0].Data != "a" ||
-		got[1].Data != "c" || got[1].Count != 2 {
-		t.Fatalf("list = %v; want a=1, c=2", got)
+		got[1].Data != "c" || got[1].Count != 3 {
+		t.Fatalf("list = %v; want a=1, c=3", got)
 	}
 
 	got[0].Data = "changed"
@@ -63,5 +66,36 @@ func TestWall(t *testing.T) {
 	content, got = s.GetWall()
 	if content != "" || got.WallChars != 0 || got.WallCap != 0 {
 		t.Fatalf("after clear = %q, %+v", content, got)
+	}
+}
+
+// TestMessageNumbers tests a number is not reused until all is cleared.
+func TestMessageNumbers(t *testing.T) {
+	for name, tt := range map[string]struct {
+		change func(s *Storage)
+		want   []int
+	}{
+		"delete first":   {func(s *Storage) { s.DeleteMessage(1) }, []int{2, 3, 4}},
+		"delete newest":  {func(s *Storage) { s.DeleteMessage(3) }, []int{1, 2, 4}},
+		"clear messages": {(*Storage).ClearMessages, []int{4}},
+		"clear storage":  {(*Storage).ClearStorage, []int{1}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var s Storage
+			for range 3 {
+				s.AddMessage(&Message{}, 0)
+			}
+
+			tt.change(&s)
+			s.AddMessage(&Message{}, 0)
+
+			var got []int
+			for _, m := range s.ListMessages() {
+				got = append(got, m.Count)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("numbers = %v; want %v", got, tt.want)
+			}
+		})
 	}
 }

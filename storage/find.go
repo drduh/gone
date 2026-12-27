@@ -2,7 +2,7 @@ package storage
 
 // FindFile returns a copy of the File matching query by id
 // (map key) or name; nil if not found. Names are not
-// unique, so prefer ids.
+// unique, so the newest is found.
 func (s *Storage) FindFile(query string) *File {
 	s.Lease.RLock()
 	defer s.Lease.RUnlock()
@@ -21,10 +21,14 @@ func (s *Storage) findFile(query string) *File {
 		return f
 	}
 
+	var newest *File
+
 	for _, f := range s.Files {
-		if f.ID == query || f.Name == query {
-			return f
+		if (f.ID == query || f.Name == query) &&
+			(newest == nil || f.UploadTime.After(newest.UploadTime)) {
+			newest = f
 		}
 	}
-	return nil
+
+	return newest
 }

@@ -193,6 +193,7 @@ func FuzzWall(f *testing.F) {
 		app.RequestThrottle = auth.RequestThrottle{}
 
 		body := url.Values{formFieldWall: {content}}.Encode()
+		content = strings.ReplaceAll(content, "\r\n", "\n")
 		req := httptest.NewRequestWithContext(t.Context(),
 			http.MethodPost, app.WallModify,
 			strings.NewReader(body))
@@ -222,4 +223,22 @@ func FuzzWall(f *testing.F) {
 				content, chars, meta.WallChars, meta.WallCap)
 		}
 	})
+}
+
+// TestWallLineBreaks tests a line break counts as one character.
+func TestWallLineBreaks(t *testing.T) {
+	app := newTestApp()
+	app.Require.Wall = false
+	app.WallLimits.LengthChars = 7
+
+	req := httptest.NewRequestWithContext(t.Context(),
+		http.MethodPost, app.WallModify,
+		strings.NewReader(url.Values{
+			formFieldWall: {"a\r\nb\r\n\r\nc"}}.Encode()))
+	req.Header.Set("Content-Type", formContentType)
+	assertStatus(t, serveRequest(t, app, req), http.StatusOK)
+
+	if app.WallContent != "a\nb\n\nc" || app.WallChars != 6 {
+		t.Errorf("wall = %q, %d chars", app.WallContent, app.WallChars)
+	}
 }

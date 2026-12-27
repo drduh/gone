@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/drduh/gone/storage"
@@ -146,4 +148,27 @@ func TestStatusDeny(t *testing.T) {
 		http.MethodGet, app.Status, nil)
 	rr := serveDeniedRequest(t, app, req)
 	assertDenied(t, rr, app.Deny)
+}
+
+// TestTokenSpaces tests spaces around a pasted token are ignored.
+func TestTokenSpaces(t *testing.T) {
+	app := newTestApp()
+	app.Basic.Token = "test token"
+	app.Require.Status = true
+
+	for token, want := range map[string]int{
+		"test token":       http.StatusOK,
+		" test token \t\n": http.StatusOK,
+		"testtoken":        http.StatusForbidden,
+		"  ":               http.StatusForbidden,
+	} {
+		req := httptest.NewRequestWithContext(t.Context(),
+			http.MethodPost, app.Status, strings.NewReader(
+				url.Values{app.Basic.Field: {token}}.Encode()))
+		req.Header.Set("Content-Type", formContentType)
+
+		if got := serveRequest(t, app, req).Code; got != want {
+			t.Errorf("%q: status %d; want %d", token, got, want)
+		}
+	}
 }
