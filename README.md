@@ -211,7 +211,7 @@ $ gonePut test.txt 3 30m
   {
     "owner": {
       "address": "127.0.0.1:12345",
-      "mask": "velvetPine600",
+      "mask": "velvetPineOrbit600",
       "agent": "curl/8.7.1"
     },
     "downloads": {

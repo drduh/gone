@@ -56,10 +56,17 @@ func RandomHex(numBytes int) string {
 	return hex.EncodeToString(b)
 }
 
-// RandomName returns a random string from the names list,
-// like "ancientLilac", "zestyWillow"; or "blueBay" on error.
+// randomWords returns three joined words, like "amberOrbitQuill".
+func randomWords() string {
+	const fallback = "blue"
+	return pickRandom(words, fallback) +
+		upperFirst(pickRandom(words, fallback)) +
+		upperFirst(pickRandom(words, fallback))
+}
+
+// RandomName returns a name from the names file, or else three words.
 func RandomName() string {
-	return pickRandom(loadedNames, "blueBay")
+	return pickRandom(customNames, randomWords())
 }
 
 // RandomNato returns a random string from the nato list,
@@ -90,6 +97,11 @@ func RandomID() string {
 // RandomMask returns a name and number combination.
 func RandomMask() string {
 	return RandomName() + RandomNumber()
+}
+
+// RandomToken returns three words and a number, like "amberOrbitQuill482".
+func RandomToken() string {
+	return randomWords() + RandomNumber()
 }
 
 // Random returns a random string of a given length.

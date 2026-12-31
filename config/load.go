@@ -45,7 +45,7 @@ func Load() *App {
 	}
 	app.Basic.Token = strings.TrimSpace(app.Basic.Token)
 	if app.Basic.Token == "" {
-		app.Basic.Token = util.GetRandom("mask")
+		app.Basic.Token = util.RandomToken()
 	}
 
 	app.Start()
