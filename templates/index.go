@@ -49,4 +49,10 @@ type Index struct {
 
 	// Application version/build information
 	Version map[string]string
+
+	// Wall content not saved
+	WallDraft string
+
+	// Wall changed before it could be saved or cleared
+	WallStale bool
 }

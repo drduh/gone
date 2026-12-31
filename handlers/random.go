@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/drduh/gone/config"
+	"github.com/drduh/gone/templates"
 	"github.com/drduh/gone/util"
 )
 
@@ -27,7 +28,10 @@ func Random(app *config.App) http.HandlerFunc {
 		app.Log.Info("serving random", "user", req)
 
 		if wantsIndex(app, req) {
-			renderIndex(app, w, r, req, path, response)
+			renderIndex(app, w, r, req, templates.Index{
+				RandomStrs: response,
+				RandomType: path,
+			})
 		} else {
 			writeJSON(w, http.StatusOK, response)
 		}

@@ -182,6 +182,9 @@ type Error struct {
 	// Too many files selected for upload
 	UploadCount string `json:"uploadCount,omitempty"`
 
+	// Wall changed since the page was loaded
+	WallChanged string `json:"wallChanged,omitempty"`
+
 	// Too many characters in wall content
 	WallLimit string `json:"wallLimit,omitempty"`
 }
