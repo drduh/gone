@@ -55,6 +55,7 @@
     "tmplExec":    "failed to exec",
     "tmplParse":   "failed parsing",
     "uploadCount": "too many files",
+    "wallChanged": "wall not saved",
     "wallLimit":   "too many chars"
   },
   "indexPage": {

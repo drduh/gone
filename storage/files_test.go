@@ -165,7 +165,7 @@ func TestSnapshot(t *testing.T) {
 	a.UploadTime = b.UploadTime.Add(-time.Minute)
 	s.AddFiles([]*File{b, a}, 0)
 	s.AddMessage(&Message{Data: "hi"}, 0)
-	s.SetWall("x\ny", WallMeta{WallModifiedUser: "u"}, 10)
+	s.SetWall("x\ny", "", WallMeta{WallModifiedUser: "u"}, 10)
 
 	snap := s.Snapshot()
 
@@ -203,7 +203,7 @@ func TestLockedWrappers(t *testing.T) {
 	f := newFile("a", 7, 2)
 	s.AddFiles([]*File{f}, 0)
 	s.AddMessage(&Message{Data: "hey"}, 0)
-	s.SetWall("abcd", WallMeta{}, 0)
+	s.SetWall("abcd", "", WallMeta{}, 0)
 
 	s.CountStorage()
 	if s.NumFiles != 1 || s.NumMessages != 1 || s.WallChars != 4 {

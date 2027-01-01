@@ -242,3 +242,107 @@ func TestWallLineBreaks(t *testing.T) {
 		t.Errorf("wall = %q, %d chars", app.WallContent, app.WallChars)
 	}
 }
+
+// pageBase returns the wall fingerprint in a page.
+func pageBase(page string) string {
+	_, after, _ := strings.Cut(page, `name="base" type="hidden" value="`)
+	base, _, _ := strings.Cut(after, `"`)
+
+	return base
+}
+
+// TestWallChanged tests a page with wall content cannot replace newer.
+func TestWallChanged(t *testing.T) {
+	app := newTestApp()
+	app.WallContent = "first"
+
+	browse := func(form url.Values, want int) string {
+		t.Helper()
+
+		method, path := http.MethodPost, app.WallModify
+		if form == nil {
+			method, path = http.MethodGet, app.Root
+		}
+
+		req := httptest.NewRequestWithContext(t.Context(),
+			method, path, strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", formContentType)
+		req.Header.Set("Accept", "text/html")
+		rr := serveRequest(t, app, req)
+		assertStatus(t, rr, want)
+
+		return strings.Join(strings.Fields(rr.Body.String()), " ")
+	}
+
+	page := browse(nil, http.StatusOK)
+	old := pageBase(page)
+
+	if old == "" || strings.Count(page, `value="`+old) != 2 {
+		t.Fatalf("want fingerprint %q to save and to clear", old)
+	}
+
+	if !strings.Contains(page, `id="wall" name="`+old+`"`) {
+		t.Error("a reload could keep old text with a new fingerprint")
+	}
+
+	if strings.Count(page, "<form ") != strings.Count(page, "<form action=") {
+		t.Error("a form without an address would open the wall as JSON")
+	}
+
+	save := url.Values{formFieldBase: {old}, formFieldWall: {"<mine>"}}
+	wipe := url.Values{formFieldBase: {old}, formFieldClear: {"true"}}
+
+	for _, tt := range []struct {
+		name, wall string
+		form       url.Values
+		box, note  string
+	}{
+		{"save", "second", save, "&lt;mine&gt;", "not saved"},
+		{"clear", "second", wipe, "second", "not cleared"},
+		{"save to emptied", "", save, "&lt;mine&gt;", "not saved"},
+	} {
+		app.WallContent = tt.wall
+		page = browse(tt.form, http.StatusConflict)
+
+		for _, want := range []string{
+			"<details open> <summary>wall<",
+			" autofocus>" + tt.box + "</textarea>", tt.note,
+		} {
+			if !strings.Contains(page, want) {
+				t.Errorf("%s: page lacks %q", tt.name, want)
+			}
+		}
+
+		if app.WallContent != tt.wall {
+			t.Errorf("%s: wall = %q; want %q",
+				tt.name, app.WallContent, tt.wall)
+		}
+	}
+
+	app.Require.Root = true
+	if got := browse(save, http.StatusConflict); got !=
+		`{"error":"`+app.WallChanged+`"}` {
+		t.Errorf("answer when the page needs a token: %q", got)
+	}
+
+	save.Set(formFieldBase, pageBase(page))
+	browse(save, http.StatusSeeOther)
+
+	if app.WallContent != "<mine>" {
+		t.Errorf("saved again: wall = %q; want <mine>", app.WallContent)
+	}
+}
+
+// TestWallPrivate tests the page has no fingerprint of a wall behind a token.
+func TestWallPrivate(t *testing.T) {
+	app := newTestApp()
+	app.Require.Wall = true
+	app.WallContent = testContentWall
+
+	req := httptest.NewRequestWithContext(t.Context(),
+		http.MethodGet, app.Root, nil)
+	if page := serveRequest(t, app, req).Body.String(); strings.Contains(
+		page, `name="base"`) {
+		t.Error("page has the fingerprint of a private wall")
+	}
+}
