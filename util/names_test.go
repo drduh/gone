@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"testing"
 )
@@ -21,12 +22,35 @@ func (r *errReader) Read(p []byte) (int, error) {
 	return copy(p, "one\n"), nil
 }
 
-// TestLoadNamesReadError tests a failing reader falls
-// back to default names.
+// TestWords tests the word list is as long as its strength
+// needs, with no repeats and nothing hard to type.
+func TestWords(t *testing.T) {
+	const want = 2048
+
+	plain := regexp.MustCompile(`^[a-z]{3,10}$`)
+	seen := make(map[string]bool)
+
+	for _, w := range words {
+		if seen[w] {
+			t.Errorf("%q is listed twice", w)
+		}
+
+		if !plain.MatchString(w) {
+			t.Errorf("%q is not a plain word", w)
+		}
+
+		seen[w] = true
+	}
+
+	if len(seen) != want {
+		t.Errorf("%d words; want %d", len(seen), want)
+	}
+}
+
+// TestLoadNamesReadError tests a failing reader gives no names.
 func TestLoadNamesReadError(t *testing.T) {
-	got := loadNamesFromReader(&errReader{})
-	if len(got) != len(adjectives)*len(nouns) {
-		t.Fatalf("len = %d; want defaults", len(got))
+	if got := loadNamesFromReader(&errReader{}); got != nil {
+		t.Fatalf("got %v; want none", got)
 	}
 }
 
@@ -62,12 +86,12 @@ func TestLoadNames(t *testing.T) {
 		{
 			name:    "empty file",
 			content: "",
-			result:  defaultNames(),
+			result:  nil,
 		},
 		{
 			name:    "newlines only",
 			content: "\n\n",
-			result:  defaultNames(),
+			result:  nil,
 		},
 		{
 			name:    "basic",
@@ -103,13 +127,13 @@ func TestLoadNames(t *testing.T) {
 	}
 }
 
-// TestLoadNamesMissingFile tests loading default names.
+// TestLoadNamesMissingFile tests a missing file gives no names.
 func TestLoadNamesMissingFile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 
 	got := loadNames(dir, "does-not-exist.txt")
-	if !slices.Equal(got, defaultNames()) {
-		t.Errorf("expected default names, got %v", got)
+	if got != nil {
+		t.Errorf("expected no names, got %v", got)
 	}
 }

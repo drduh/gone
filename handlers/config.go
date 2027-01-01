@@ -3,6 +3,7 @@
 package handlers
 
 const (
+	formFieldBase      = "base"
 	formFieldClear     = "clear"
 	formFieldDownload  = "download"
 	formFieldDownloads = "downloads"

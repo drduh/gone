@@ -1,12 +1,17 @@
 package storage
 
-// SetWall replaces Wall content and its modification
-// metadata, then recounts chars, lines and capacity
-// against limit. Returns the updated metadata.
-func (s *Storage) SetWall(content string, modified WallMeta,
-	limit int) WallMeta {
+import "github.com/drduh/gone/util"
+
+// SetWall replaces Wall content, unless it changed since base was its sum.
+func (s *Storage) SetWall(content, base string, modified WallMeta,
+	limit int) (WallMeta, bool) {
 	s.Lease.Lock()
 	defer s.Lease.Unlock()
+
+	if base != "" && base != util.Sum([]byte(s.WallContent)) &&
+		content != s.WallContent {
+		return s.WallMeta, false
+	}
 
 	s.WallContent = content
 	s.WallModifiedTime = modified.WallModifiedTime
@@ -15,7 +20,12 @@ func (s *Storage) SetWall(content string, modified WallMeta,
 	s.countWall()
 	s.wallCap(limit)
 
-	return s.WallMeta
+	return s.WallMeta, true
+}
+
+// WallSum identifies the Wall content a page was made with.
+func (s Snapshot) WallSum() string {
+	return util.Sum([]byte(s.WallContent))
 }
 
 // GetWall returns Wall content and metadata.

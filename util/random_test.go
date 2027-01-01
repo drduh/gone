@@ -1,6 +1,7 @@
 package util
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -55,13 +56,40 @@ func TestFlipCoin(t *testing.T) {
 	}
 }
 
-// TestRandomName tests for a value from names list or "Bob".
+// TestRandomName tests for three words, or one of the custom names.
 func TestRandomName(t *testing.T) {
-	result := RandomName()
-	found := slices.Contains(loadedNames, result)
-	if !found && result != "Bob" {
-		t.Errorf("RandomName returned %s", result)
+	useNames(t)
+
+	want := regexp.MustCompile(`^[a-z]+([A-Z][a-z]+){2}$`)
+	if got := RandomName(); !want.MatchString(got) {
+		t.Errorf("RandomName returned %s", got)
 	}
+
+	useNames(t, "bob")
+
+	if got := RandomName(); got != "bob" {
+		t.Errorf("RandomName returned %s; want bob", got)
+	}
+}
+
+// TestRandomToken tests for three words and a number despite custom names.
+func TestRandomToken(t *testing.T) {
+	useNames(t, "bob")
+
+	want := regexp.MustCompile(`^[a-z]+([A-Z][a-z]+){2}[0-9]{3}$`)
+	if got := RandomToken(); !want.MatchString(got) {
+		t.Errorf("RandomToken returned %s", got)
+	}
+}
+
+// useNames sets the custom names for one test.
+func useNames(t *testing.T, names ...string) {
+	t.Helper()
+
+	saved := customNames
+	customNames = names
+
+	t.Cleanup(func() { customNames = saved })
 }
 
 // TestRandomNato tests for a value from nato list or "Bravo".

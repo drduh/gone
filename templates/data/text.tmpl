@@ -11,7 +11,7 @@
   </details>
   {{ end }}
   {{ if .Paths.WallModify -}}
-  {{ if .Storage.WallContent }}
+  {{ if or .Storage.WallContent .WallStale }}
   <details open>
   {{ else }}
   <details>

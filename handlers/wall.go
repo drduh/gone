@@ -7,6 +7,7 @@ import (
 
 	"github.com/drduh/gone/config"
 	"github.com/drduh/gone/storage"
+	"github.com/drduh/gone/templates"
 )
 
 // Wall handles requests to read and modify Wall content.
@@ -35,12 +36,6 @@ func Wall(app *config.App) http.HandlerFunc {
 			return
 		}
 
-		if r.PostFormValue(formFieldClear) != "" {
-			app.ClearWall()
-			app.Log.Info("cleared wall",
-				"user", req)
-		}
-
 		formContent := strings.ReplaceAll(
 			r.PostFormValue(formFieldWall), "\r\n", "\n")
 		length := charCount(formContent)
@@ -57,11 +52,25 @@ func Wall(app *config.App) http.HandlerFunc {
 		}
 
 		now := time.Now()
-		meta := app.SetWall(formContent, storage.WallMeta{
+		base := r.PostFormValue(formFieldBase)
+		meta, ok := app.SetWall(formContent, base, storage.WallMeta{
 			WallModifiedTime:    now,
 			WallModifiedTimeFmt: now.Format(app.TimeFormat),
 			WallModifiedUser:    req.AddressMask,
 		}, app.WallLimits.LengthChars)
+
+		if !ok {
+			app.Log.Error(app.WallChanged,
+				"length", length,
+				"user", req)
+			refuseWall(app, w, r, req, formContent)
+			return
+		}
+
+		if r.PostFormValue(formFieldClear) != "" {
+			app.Log.Info("cleared wall",
+				"user", req)
+		}
 
 		app.Log.Info("updated wall",
 			"capacity", meta.WallCap,
@@ -75,4 +84,19 @@ func Wall(app *config.App) http.HandlerFunc {
 
 		writeJSON(w, http.StatusOK, formContent)
 	}
+}
+
+// refuseWall returns unsaved Wall content to the page it came from.
+func refuseWall(app *config.App, w http.ResponseWriter,
+	r *http.Request, req *Request, draft string) {
+	if !wantsIndex(app, req) || app.Require.Root {
+		writeJSON(w, http.StatusConflict,
+			errorJSON(app.WallChanged))
+		return
+	}
+
+	renderIndex(app, w, r, req, templates.Index{
+		WallDraft: draft,
+		WallStale: true,
+	})
 }

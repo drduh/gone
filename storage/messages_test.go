@@ -50,7 +50,7 @@ func TestMessagesLifecycle(t *testing.T) {
 func TestWall(t *testing.T) {
 	var s Storage
 
-	meta := s.SetWall("hello", WallMeta{
+	meta, _ := s.SetWall("hello", "", WallMeta{
 		WallModifiedUser: "u"}, 20)
 	if meta.WallChars != 5 || meta.WallLines != 1 ||
 		meta.WallCap != 25 {

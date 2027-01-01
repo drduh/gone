@@ -36,18 +36,17 @@ func Index(app *config.App) http.HandlerFunc {
 
 		app.Log.Info("serving index",
 			"user", req)
-		renderIndex(app, w, r, req, "", nil)
+		renderIndex(app, w, r, req, templates.Index{})
 	}
 }
 
-// renderIndex builds and executes the Index template.
+// renderIndex completes page and executes the Index template.
 func renderIndex(
 	app *config.App,
 	w http.ResponseWriter,
 	r *http.Request,
 	req *Request,
-	randomPath string,
-	randomStrs []string) {
+	page templates.Index) {
 	if app.CSP {
 		w.Header().Set("Content-Security-Policy",
 			strings.Join(strings.Fields(contentSecurityPolicy), " "),
@@ -69,13 +68,19 @@ func renderIndex(
 		Index:      app.Index,
 		Limit:      app.Limit,
 		Paths:      app.Paths,
-		RandomStrs: randomStrs,
-		RandomType: randomPath,
+		RandomStrs: page.RandomStrs,
+		RandomType: page.RandomType,
 		ShowBuild:  app.ShowBuild,
 		Storage:    app.Snapshot(),
 		Theme:      theme,
 		Uptime:     app.Uptime(),
 		Version:    app.Version,
+		WallDraft:  page.WallDraft,
+		WallStale:  page.WallStale,
+	}
+
+	if page.WallStale {
+		w.WriteHeader(http.StatusConflict)
 	}
 
 	err := templates.IndexTemplate.Execute(w, response)

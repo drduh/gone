@@ -4,7 +4,8 @@
   <details>
   <summary>theme</summary>
     <div class="box">
-      <form class="inline-form">
+      <form action="{{ .Paths.Root }}"
+             class="inline-form">
         <div class="themes">
         {{- range .Style.Available }}
           <button aria-label="{{ . }}"
